@@ -1,7 +1,7 @@
 { pkgs, config, ... }:
 let
   confDir = config.xdg.configHome;
-  list-projects = import ./list-projects.nix { inherit pkgs; };
+  inherit (pkgs) list-projects;
 in
 pkgs.writeShellScriptBin "select-project"
   # bash

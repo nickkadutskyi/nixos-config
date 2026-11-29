@@ -38,7 +38,7 @@ in
     # vscode-markdown-language-server
     pkgs.vscode-langservers-extracted
     # `sudo switch` to apply nixos-config-private on this machine
-    (import ../../modules/home-manager/tools/development/scripts/switch.nix { inherit pkgs; })
+    pkgs.switch
   ];
   xdg.configFile = {
     "1Password/ssh/agent.toml".text = import ./1p/ssh/agent.nix { inherit machine; };
