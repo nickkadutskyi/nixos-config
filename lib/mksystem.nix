@@ -64,13 +64,28 @@ let
 
   # Machine specific configuration, equivalent to
   # NixOS configuration.nix and hardware-configuration.nix
-  machineConfigs = builtins.filter builtins.pathExists (map (root: root + "/machines/${machine}.nix") layers);
+  machineConfigs = builtins.filter builtins.pathExists (
+    map (root: root + "/machines/${machine}.nix") layers
+  );
 
   # OS configuration
   systemConfigs = fromLayers "systems";
 
   # Home configuration
   homeConfigs = fromLayers "users/${user}";
+
+  # Module libraries: every layer's modules/<kind>/default.nix, loaded on every
+  # machine of that kind, like nixpkgs' module-list.nix plus extraModules.
+  # Unlike the config files above, these are not chosen per machine, so a
+  # module must declare its options unconditionally and keep its config behind
+  # `lib.mkIf cfg.enable`. Home Manager modules load on every platform; gate
+  # platform specific config with `lib.mkIf pkgs.stdenv.hostPlatform.isDarwin`
+  # and platform-only modules with `lib.hm.assertions.assertPlatform`.
+  layerModules =
+    kind:
+    map (root: root + "/modules/${kind}") (
+      builtins.filter (root: builtins.pathExists (root + "/modules/${kind}/default.nix")) layers
+    );
 
   # NixOS vs nix-darwin functions
   systemFunc = if isDarwin then inputs.nix-darwin.lib.darwinSystem else nixpkgs.lib.nixosSystem;
@@ -103,9 +118,9 @@ systemFunc {
             inputs.sops-nix.darwinModules.sops
             inputs.home-manager.darwinModules.home-manager
             inputs.determinate.darwinModules.default
-            # My custom nix-darwin modules
-            ../modules/darwin
-          ];
+          ]
+          # My custom nix-darwin modules, from every layer
+          ++ layerModules "darwin";
         }
       else
         { }
@@ -118,9 +133,9 @@ systemFunc {
             # Third-party NixOS modules
             inputs.sops-nix.nixosModules.sops
             inputs.home-manager.nixosModules.home-manager
-            # My custom NixOS modules
-            ../modules/nixos
-          ];
+          ]
+          # My custom NixOS modules, from every layer
+          ++ layerModules "nixos";
         }
       else
         { }
@@ -145,8 +160,9 @@ systemFunc {
         useUserPackages = true;
         sharedModules = [
           inputs.direnv-instant.homeModules.direnv-instant
-          ../modules/home-manager
-        ];
+        ]
+        # My custom Home Manager modules, from every layer
+        ++ layerModules "home-manager";
         extraSpecialArgs = {
           inherit
             inputs
