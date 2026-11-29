@@ -13,55 +13,75 @@ machine:
   user,
   isDarwin ? false,
   isWSL ? false,
-  # Makes paths overridable to use in other projects
-  machinesLoc ? ../machines,
-  systemsLoc ? ../systems,
-  usersLoc ? ../users,
+  # Extra config roots layered on top of this repo, e.g. nixos-config-private
+  # passes [ ./. ]. Each root may mirror this repo's machines/, systems/ and
+  # users/ layout. Each root contributes its own entry files; selecting a
+  # private entry does not exclude the public entry. See README.md for the
+  # selection contract. Option values merge using normal module priorities.
+  extraLayers ? [ ],
+  # Extra module arguments for system and home-manager modules, e.g.
+  # { privateInputs = inputs; } so a layer's modules can reach its own inputs.
+  # `inputs` always refers to this repo's inputs.
+  extraSpecialArgs ? { },
 }:
 let
+  inherit (nixpkgs) lib;
+
   systemType = if isDarwin then "darwin" else "nixos";
 
   isLinux = !isDarwin && !isWSL;
   isNixOS = !isDarwin;
 
+  # Enumerate this repo first, then the extra roots. This order does not give
+  # later roots higher override priority or guarantee public-first list/text
+  # merging. Use mkDefault/mkForce for priority and mkBefore/mkAfter for order.
+  layers = [ ../. ] ++ extraLayers;
+
+  # The most specific existing file in loc, as a list with zero or one items.
+  # Selection order: by architecture and machine, by system type and machine,
+  # by system type, shared. The selected entry must import any less specific
+  # files it needs; they are not loaded automatically. No match contributes [].
   mkConfPath =
     {
       loc,
       shared ? "shared.nix",
     }:
     let
-      # e.g. aarch64-darwin-Nicks-MacBook-Air-0.nix
-      byArchMachine = loc + /${system}-${machine}.nix;
-      # e.g. darwin-Nicks-MacBook-Air-0.nix
-      byTypeMachine = loc + /${systemType}-${machine}.nix;
-      # e.g. darwin.nix or nixos.nix
-      byType = loc + /${systemType}.nix;
+      candidates = [
+        # e.g. aarch64-darwin-Nicks-MacBook-Air-0.nix
+        (loc + "/${system}-${machine}.nix")
+        # e.g. darwin-Nicks-MacBook-Air-0.nix
+        (loc + "/${systemType}-${machine}.nix")
+        # e.g. darwin.nix or nixos.nix
+        (loc + "/${systemType}.nix")
+        (loc + "/${shared}")
+      ];
     in
-    if builtins.pathExists byArchMachine then
-      byArchMachine
-    else if builtins.pathExists byTypeMachine then
-      byTypeMachine
-    else if builtins.pathExists byType then
-      byType
-    else
-      loc + /${shared};
+    lib.take 1 (builtins.filter builtins.pathExists candidates);
+
+  # The files a directory contributes across all layers, in layer order.
+  fromLayers = dir: lib.concatMap (root: mkConfPath { loc = root + "/${dir}"; }) layers;
 
   # Machine specific configuration, equivalent to
   # NixOS configuration.nix and hardware-configuration.nix
-  machineConfig = machinesLoc + /${machine}.nix;
+  machineConfigs = builtins.filter builtins.pathExists (map (root: root + "/machines/${machine}.nix") layers);
 
   # OS configuration
-  systemConfig = mkConfPath { loc = systemsLoc; };
+  systemConfigs = fromLayers "systems";
 
   # Home configuration
-  homeConfig = mkConfPath { loc = usersLoc + /${user}; };
+  homeConfigs = fromLayers "users/${user}";
 
   # NixOS vs nix-darwin functions
   systemFunc = if isDarwin then inputs.nix-darwin.lib.darwinSystem else nixpkgs.lib.nixosSystem;
 in
+assert lib.assertMsg (machineConfigs != [ ]) "mkSystem: no machines/${machine}.nix in any layer";
 systemFunc {
   inherit system;
-  specialArgs = { inherit inputs; };
+  specialArgs = {
+    inherit inputs;
+  }
+  // extraSpecialArgs;
   modules = [
 
     # -------------------------------------------------------------------------
@@ -135,16 +155,20 @@ systemFunc {
             isWSL
             user
             ;
-        };
-        # User-specific configuration (shared across all machines)
-        users.${user} = homeConfig;
+        }
+        // extraSpecialArgs;
+        # Contribute each layer's Home Manager entry as a separate definition.
+        # mkMerge combines definitions; it does not make later entries win.
+        # Use explicit option priorities and ordering where needed.
+        users.${user} = lib.mkMerge homeConfigs;
       };
     }
-    # Machine-specific configuration e.g. configuration.nix and hardware-configuration.nix
-    machineConfig
-    # OS-specific configuration
-    systemConfig
-
+  ]
+  # Machine-specific configuration e.g. configuration.nix and hardware-configuration.nix
+  ++ machineConfigs
+  # OS-specific configuration
+  ++ systemConfigs
+  ++ [
     # We expose some extra arguments so that our modules can parameterize
     # better based on these values.
     {

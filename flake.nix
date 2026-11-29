@@ -128,11 +128,6 @@
     in
     {
       inherit mkSystem;
-      locations = {
-        machines = ./machines;
-        systems = ./systems;
-        users = ./users;
-      };
       darwinConfigurations.Nicks-MacBook-Air-0 = mkSystem "Nicks-MacBook-Air-0" {
         system = "aarch64-darwin";
         user = "nick";
