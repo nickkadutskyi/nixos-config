@@ -27,9 +27,9 @@ in
   ];
 
   # Tool Theme Switching
-  targets.darwin.services.tool-theme.enable = true;
+  services.tool-theme.enable = true;
   # Snippety Helper
-  targets.darwin.services.snippety-helper.enable = true;
+  services.snippety-helper.enable = true;
 
   #---------------------------------------------------------------------
   # Packages

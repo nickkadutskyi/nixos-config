@@ -6,7 +6,7 @@
 }:
 with lib;
 let
-  cfg = config.targets.darwin.services.tool-theme;
+  cfg = config.services.tool-theme;
 
   homeDir = config.home.homeDirectory;
   # Helper to convert relative paths to absolute
@@ -103,7 +103,7 @@ let
   cmdPath = toString (lib.getExe pkgs.dark-mode-notify);
 in
 {
-  options.targets.darwin.services.tool-theme = {
+  options.services.tool-theme = {
     enable = mkEnableOption "automatic theme switching for configured tools based on macOS appearance";
 
     tools = mkOption {
@@ -146,7 +146,7 @@ in
           lightThemePath = "${config.xdg.configHome}/tmux/tmux-light.conf";
           darkThemePath = "${config.xdg.configHome}/tmux/tmux-dark.conf";
           onSwitch = ''
-            ${lib.getExe pkgs.tmux} -L default source "${config.targets.darwin.services.tool-theme.tools.tmux.mainConfigPath}" 2>/dev/null || true
+            ${lib.getExe pkgs.tmux} -L default source "${config.services.tool-theme.tools.tmux.mainConfigPath}" 2>/dev/null || true
           '';
         };
         fzf = {
@@ -191,7 +191,7 @@ in
   config = mkIf cfg.enable {
     warnings = generateWarnings;
     assertions = [
-      (lib.hm.assertions.assertPlatform "targets.darwin.tool-theme" pkgs lib.platforms.darwin)
+      (lib.hm.assertions.assertPlatform "services.tool-theme" pkgs lib.platforms.darwin)
     ];
 
     launchd.agents.tool-theme-helper = mkIf (validTools != [ ]) {
