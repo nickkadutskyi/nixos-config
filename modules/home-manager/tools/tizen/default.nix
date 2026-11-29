@@ -19,8 +19,8 @@ in
   config = mkIf cfg.enable {
 
     home.packages = [
-      (import ./scripts/tizen-sdb.nix { inherit pkgs; })
-      (import ./scripts/tizen.nix { inherit pkgs; })
+      pkgs.tizen-sdb
+      pkgs.tizen
     ];
     # Tizen Studio Icons
     home.activation = {

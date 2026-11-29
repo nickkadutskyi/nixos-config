@@ -8,7 +8,7 @@ with lib;
 let
   inherit (pkgs.stdenv.hostPlatform) isDarwin;
 
-  select-project = (import ./scripts/select-project.nix { inherit pkgs config; });
+  select-project = (import ./select-project.nix { inherit pkgs config; });
   cfg = config.tools.development;
 in
 {
@@ -80,9 +80,9 @@ in
       pkgs.copilot-language-server
       pkgs.gh
 
-      (import ./scripts/aws_cd_deployments.nix { inherit pkgs; })
-      (import ./scripts/aws_ec2_instances.nix { inherit pkgs; })
-      (import ./scripts/attic-push-devenv.nix { inherit pkgs; })
+      pkgs.aws_cd_deployments
+      pkgs.aws_ec2_instances
+      pkgs.attic-push-devenv
     ];
 
     #---------------------------------------------------------------------

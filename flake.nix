@@ -117,6 +117,8 @@
           watchman = inputs.nixpkgs-stable.legacyPackages.${prev.stdenv.hostPlatform.system}.watchman;
         })
         # inputs.neovim-nightly-overlay.overlays.default
+        # Local packages from ./pkgs as pkgs.<name>
+        (import ./pkgs)
       ];
       mkSystem = import ./lib/mksystem.nix {
         inherit
