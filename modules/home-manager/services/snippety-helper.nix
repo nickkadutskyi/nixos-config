@@ -6,7 +6,7 @@
 }:
 with lib;
 let
-  cfg = config.targets.darwin.services.snippety-helper;
+  cfg = config.services.snippety-helper;
   homeDir = config.home.homeDirectory;
   helperDir = "${homeDir}/Downloads/.snippety-helper";
 
@@ -204,13 +204,13 @@ let
       '';
 in
 {
-  options.targets.darwin.services.snippety-helper = {
+  options.services.snippety-helper = {
     enable = mkEnableOption "Snippety Helper service for macOS";
   };
 
   config = mkIf cfg.enable {
     assertions = [
-      (lib.hm.assertions.assertPlatform "targets.darwin.snippety-helper" pkgs lib.platforms.darwin)
+      (lib.hm.assertions.assertPlatform "services.snippety-helper" pkgs lib.platforms.darwin)
     ];
 
     # Install required packages
