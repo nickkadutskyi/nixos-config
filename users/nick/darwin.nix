@@ -89,10 +89,6 @@ in
     ".local/scripts".source = config.lib.file.mkOutOfStoreSymlink (syncHomeDir + "/scripts");
     ".local/bin/rex".source =
       config.lib.file.mkOutOfStoreSymlink "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex";
-    ".ssh/conf.d" = {
-      recursive = true;
-      source = config.lib.file.mkOutOfStoreSymlink (syncHomeDir + "/.ssh/conf.d");
-    };
   };
 
   #---------------------------------------------------------------------
@@ -103,32 +99,6 @@ in
       gpg = {
         # On macOS 1Password is used for signing using ssh key
         ssh.program = lib.mkIf isDarwin "/Applications/1Password.app/Contents/MacOS/op-ssh-sign";
-      };
-    };
-  };
-
-  programs.ssh = {
-    includes = [ ] ++ (lib.optionals isDarwin [ "conf.d/*" ]);
-    settings = lib.mkIf isDarwin {
-      # Have come first in config to set proper IdentityAgent
-      # Checks if NO1P is set and if so, sets IdentityAgent to default
-      "no1p" = lib.hm.dag.entryBefore [ "all" ] {
-        header = "Match host * exec \"[ ! -z \\\"\$NO1P\\\" -o ! -z \\\"\$SSH_CONNECTION\\\" ]\"";
-        IdentityFile = [
-          "${homeDir}/.ssh/${machine}"
-          "${homeDir}/.ssh/EPDS"
-          "${homeDir}/.ssh/CUTN"
-        ];
-        IdentityAgent = "SSH_AUTH_SOCK";
-      };
-      "all" = {
-        header = "Host *";
-        IdentityFile = [
-          "${./ssh + "/${machine}.pub"}"
-          "${./ssh/EPDS.pub}"
-          "${./ssh/CUTN.pub}"
-        ];
-        IdentityAgent = "${homeDir}/Library/Group\\ Containers/2BUA8C4S2C.com.1password/t/agent.sock";
       };
     };
   };
