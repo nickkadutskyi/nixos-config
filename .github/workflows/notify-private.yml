@@ -1,0 +1,23 @@
+# After each push to main, asks nixos-config-private to bump its nixos-config
+# input (its bump.yml evaluates every configuration before committing).
+#
+# PRIVATE_REPO_ACTIONS_TOKEN is a fine-grained token for nixos-config-private
+# only, with just "Actions: Read and write": it can start that workflow but
+# can't read or push code. Secrets aren't available to pull requests from
+# forks, and this runs only on pushes to main.
+name: Notify nixos-config-private
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start nixos-config-private's bump workflow
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_ACTIONS_TOKEN }}
+        run: gh workflow run bump.yml -R nickkadutskyi/nixos-config-private
