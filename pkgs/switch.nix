@@ -1,6 +1,11 @@
 { pkgs, ... }:
 # Switches this machine (nix-darwin or NixOS) to nixos-config-private, run as
-# `sudo switch` (`sudo switch --dry-run` only reports what it would do).
+# `switch` (`switch --dry-run` only reports what it would do). It asks for sudo
+# itself, only to activate. Fetching runs as you with your environment, so ssh
+# picks the right agent: 1Password locally, the forwarded one over SSH.
+# `sudo switch` still works, but sudo drops SSH_CONNECTION and SSH_AUTH_SOCK,
+# so ssh then asks this machine's 1Password, which over SSH means a prompt on
+# a screen nobody is looking at.
 #
 # 1. Updates both checkouts from origin: fetches, then moves a checkout to the
 #    new main only when it has no local work (a jj working copy that is an
@@ -13,8 +18,8 @@
 #
 # Both checkouts are looked up in the project directories from
 # project-roots.nix, then in ~/.config, where the NixOS machines keep them.
-# git and jj run as the calling user, so they use the user's SSH agent and
-# config and never write root-owned files into the checkouts.
+# git and jj always run as the calling user, so they never write root-owned
+# files into the checkouts.
 let
   git = "${pkgs.git}/bin/git";
   jj = "${pkgs.jujutsu}/bin/jj";
@@ -36,7 +41,7 @@ pkgs.writeShellScriptBin "switch"
       --dry-run) DRY_RUN=1 ;;
       "") ;;
       *)
-        echo "usage: sudo switch [--dry-run]" >&2
+        echo "usage: switch [--dry-run]" >&2
         exit 2
         ;;
     esac
@@ -49,36 +54,47 @@ pkgs.writeShellScriptBin "switch"
     warn() { echo -e "''${YELLOW}switch: $*''${NC}" >&2; }
     loud() { echo -e "''${RED}switch: $*''${NC}" >&2; }
 
+    IS_ROOT=0
+    [ "$(id -u)" -eq 0 ] && IS_ROOT=1
+
     # The caller's home. sudo on NixOS sets HOME to root's, so look it up from
     # SUDO_USER instead of trusting HOME.
-    if [ -n "''${SUDO_USER:-}" ]; then
+    if [ "$IS_ROOT" -eq 1 ] && [ -n "''${SUDO_USER:-}" ]; then
       USERHOME=''${USERHOME:-$(eval echo "~$SUDO_USER")}
     else
       USERHOME=''${USERHOME:-$HOME}
     fi
 
-    # The SSH agent for fetching: the caller's, if sudo kept it, otherwise
-    # 1Password's. (On macOS ~/.ssh/config also points ssh at 1Password.)
-    SSH_SOCK=''${SSH_AUTH_SOCK:-}
-    if [ -z "$SSH_SOCK" ] || [ ! -S "$SSH_SOCK" ]; then
-      SSH_SOCK="$USERHOME/${onePasswordAgent}"
-      [ -S "$SSH_SOCK" ] || SSH_SOCK=""
+    # Under sudo, the SSH agent for fetching: the caller's if sudo kept it,
+    # otherwise this machine's 1Password. Not needed without sudo, where the
+    # caller's own environment and ~/.ssh/config decide.
+    SSH_SOCK=""
+    if [ "$IS_ROOT" -eq 1 ]; then
+      SSH_SOCK=''${SSH_AUTH_SOCK:-}
+      if [ -z "$SSH_SOCK" ] || [ ! -S "$SSH_SOCK" ]; then
+        SSH_SOCK="$USERHOME/${onePasswordAgent}"
+        [ -S "$SSH_SOCK" ] || SSH_SOCK=""
+      fi
+      if [ -n "''${SUDO_USER:-}" ]; then
+        warn "run \`switch\` without sudo: it asks for sudo itself, and fetching then uses your SSH agent (including a forwarded one over SSH)"
+      fi
     fi
 
-    # Runs a command as the calling user with their home (and so their git and
-    # jj config and SSH setup).
+    # Runs a command as the calling user: directly without sudo, keeping their
+    # environment; under sudo, as SUDO_USER with their home (and so their git
+    # and jj config and SSH setup).
     as_user() {
-      if [ "$(id -u)" -eq 0 ] && [ -n "''${SUDO_USER:-}" ]; then
+      if [ "$IS_ROOT" -eq 1 ] && [ -n "''${SUDO_USER:-}" ]; then
         sudo -u "$SUDO_USER" env HOME="$USERHOME" ''${SSH_SOCK:+SSH_AUTH_SOCK="$SSH_SOCK"} "$@"
       else
-        env ''${SSH_SOCK:+SSH_AUTH_SOCK="$SSH_SOCK"} "$@"
+        "$@"
       fi
     }
 
     # sudo keeps the caller's HOME, which Nix refuses to use as root ("$HOME is
     # not owned by you"). The checkouts are found through USERHOME, so only Nix
     # sees root's home.
-    if [ "$(id -u)" -eq 0 ]; then
+    if [ "$IS_ROOT" -eq 1 ]; then
       export HOME=~root
     fi
 
@@ -104,8 +120,9 @@ pkgs.writeShellScriptBin "switch"
 
       if [ -d "$dir/.jj" ]; then
         local jjr=(${jj} -R "$dir" --quiet) origin parent state
-        if ! as_user ${timeout} 60 "''${jjr[@]}" git fetch 2>/dev/null; then
-          warn "$name: fetch failed (offline?), using it as it is"
+        say "$name: fetching (approve in 1Password if it asks)..."
+        if ! as_user ${timeout} 30 "''${jjr[@]}" git fetch 2>/dev/null; then
+          warn "$name: fetch failed or timed out (offline? 1Password not approved?), using it as it is"
           return 0
         fi
         # Compare the working copy's parent with origin's main directly, not
@@ -141,8 +158,9 @@ pkgs.writeShellScriptBin "switch"
         as_user "''${jjr[@]}" --config signing.behavior=drop new "$origin"
         say "$name: moved to origin's main (''${origin:0:12})"
       elif [ -d "$dir/.git" ]; then
-        if ! as_user ${timeout} 60 ${git} -C "$dir" fetch --quiet 2>/dev/null; then
-          warn "$name: fetch failed (offline?), using it as it is"
+        say "$name: fetching (approve in 1Password if it asks)..."
+        if ! as_user ${timeout} 30 ${git} -C "$dir" fetch --quiet 2>/dev/null; then
+          warn "$name: fetch failed or timed out (offline? 1Password not approved?), using it as it is"
           return 0
         fi
         if ! as_user ${git} -C "$dir" symbolic-ref -q HEAD >/dev/null ||
@@ -209,6 +227,11 @@ pkgs.writeShellScriptBin "switch"
     CMD=(${
       if pkgs.stdenv.hostPlatform.isDarwin then "nix run nix-darwin -- switch" else "nixos-rebuild switch"
     } --flake "$NIXOS_CONFIG_PRIVATE" "''${OVERRIDE[@]}")
+    # Without sudo, ask for it only now, to activate. -H gives root its own
+    # HOME, which Nix wants; the absolute path doesn't depend on sudo's PATH.
+    if [ "$IS_ROOT" -eq 0 ]; then
+      CMD=(sudo -H "$(command -v "''${CMD[0]}")" "''${CMD[@]:1}")
+    fi
     if [ "$DRY_RUN" -eq 1 ]; then
       say "would run: ''${CMD[*]}"
       exit 0

@@ -37,7 +37,7 @@ in
     # vscode-html-language-server vscode-json-language-server
     # vscode-markdown-language-server
     pkgs.vscode-langservers-extracted
-    # `sudo switch` to apply nixos-config-private on this machine
+    # `switch` to apply nixos-config-private on this machine (asks for sudo itself)
     pkgs.switch
   ];
   xdg.configFile = {
