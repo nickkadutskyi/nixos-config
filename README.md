@@ -1,21 +1,108 @@
 # System Configurations via Nix
-This repository contains my system configurations based on Nix.
-Originally my intention was to configure NixOS, I still haven't got to it
-and currently this repository only provides configurations for macOS (Darwin).
+My machines' configurations: nix-darwin on the Macs, NixOS on the Linux
+machines, and Home Manager on all of them. It is specific to my setup, but
+feel free to borrow from it.
 
-# Setup macOS (Darwin)
-If you are interested in setting up macOS via Nix feel free to use this
-repository but keep in mind that it highly specific to my setup and may not
-perfectly suit your needs.
+This repository is public and builds on its own. A private repository,
+[nixos-config-private](https://github.com/nickkadutskyi/nixos-config-private),
+layers hosts, client details and network specifics on top of it (see
+`extraLayers` under [Structure](#structure)), and is what the machines actually
+switch to. Its `flake.lock` pins this repository; a workflow in it bumps that
+pin, after evaluating every configuration, whenever this repository's `main`
+changes.
 
-1. Install Apple Developer Tools by running `xcode-select --install`
-if you haven't done it yet.
-2. Install Nix with some Nix installer
-([nix-installer](https://nixos.org/download/),
-[Determinate Nix Installer](https://github.com/DeterminateSystems/nix-installer), etc.)
-to get `nix` CLI with Flake support.
-3. Clone this repository
-4. Run `nix run nix-darwin -- switch --flake .` to build and switch to the configuration
+# Set up a new machine
+
+A new machine is set up in two stages: first this public configuration, which
+installs 1Password and the tools, then, once 1Password is signed in, the
+private configuration and the secrets. `<Hostname>` below is the machine's
+name as used in the flakes, e.g. `Nicks-MacBook-Air-2`.
+
+## Before you start (on a machine that's already set up)
+
+1. **1Password:** create a vault named exactly `<Hostname>` and, in it, an
+   **SSH Key** item named `<Hostname>` (Ed25519). The vault `Personal-Machine`
+   (SSH key `Personal-Machine`) must exist too; every personal machine shares
+   it. `init-age.sh` derives the machine's age keys from these two keys.
+2. **This repository:** add the machine:
+   - `machines/<Hostname>.nix` (for NixOS also `machines/hardware/<Hostname>.nix`
+     from `nixos-generate-config`), importing `personal.nix`/`darwin-personal.nix`
+     or `nixos-personal.nix` like the other personal machines
+   - a `darwinConfigurations.<Hostname>` or `nixosConfigurations.<Hostname>`
+     entry in `flake.nix`
+   - its SSH public key (from the 1Password item) as `users/nick/ssh/<Hostname>.pub`
+3. **nixos-config-private:** add the same entry to its `flake.nix`, and any
+   private files for the machine (see its README).
+4. Push both. Secrets shared by personal machines need nothing else: they are
+   encrypted for the `Personal-Machine` key.
+
+## macOS
+
+1. `xcode-select --install`
+2. Install Nix, e.g. with the
+   [Determinate Nix Installer](https://github.com/DeterminateSystems/nix-installer).
+3. Stage 1, straight from GitHub (no clone needed yet):
+   ```sh
+   sudo nix run nix-darwin -- switch --flake github:nickkadutskyi/nixos-config#<Hostname>
+   ```
+   Setting up secrets fails at the end of this first run, because there are no
+   age keys yet. That's expected.
+4. Open **1Password**, sign in, and in Settings > Developer turn on **Use the
+   SSH agent** and **Integrate with 1Password CLI**.
+5. Clone both repositories into `~/Documents` (where `switch` looks for them):
+   ```sh
+   cd ~/Documents
+   jj git clone --colocate git@github.com:nickkadutskyi/nixos-config.git
+   jj git clone --colocate git@github.com:nickkadutskyi/nixos-config-private.git
+   ```
+6. Install the age keys (personal and machine) from 1Password:
+   ```sh
+   ~/Documents/nixos-config/init-age.sh
+   ```
+   If the vault `<Hostname>` or its SSH key is missing, it says what to create,
+   installs the personal key anyway, and you run it again afterwards.
+7. Stage 2: `switch` (no sudo; it asks for it only to activate).
+
+## NixOS
+
+1. Install NixOS, enable flakes, and copy `/etc/nixos/hardware-configuration.nix`
+   into this repository as `machines/hardware/<Hostname>.nix` (step 2 above).
+2. Stage 1:
+   ```sh
+   sudo nixos-rebuild switch --flake github:nickkadutskyi/nixos-config#<Hostname>
+   ```
+3. Steps 4 to 7 as on macOS. On NixOS the checkouts can also live in
+   `~/.config` instead of `~/Documents`.
+
+## A machine without 1Password (e.g. a server)
+
+From a personal machine, install only its machine key over SSH:
+```sh
+./init-age.sh --ssh <host> --machine-only <Hostname>
+```
+`--ssh` works for personal machines too (without `--machine-only`): 1Password
+approves on the machine you run it from.
+
+## Day to day
+
+- `switch` on any machine, locally or over SSH: it fetches both repositories,
+  builds with the local `nixos-config` checkout when that is ahead of the
+  private lock, and asks for sudo only to activate. `switch --dry-run` shows
+  what it would do.
+- Push this repository's `main`: the private lock follows within minutes.
+
+## Secrets
+
+[sops-nix](https://github.com/Mic92/sops-nix) with age keys derived from SSH
+keys in 1Password (`~/.config/sops/age/keys.txt` holds both):
+
+| Key | 1Password | Decrypts |
+|---|---|---|
+| personal | vault and item `Personal-Machine` | `secrets/mac/`, shared by all personal machines |
+| machine | vault and item `<Hostname>` | secrets for that machine only, e.g. `secrets/server/` |
+
+Recipients are in `.sops.yaml`. After changing them, run
+`sops updatekeys <file>` for each affected file.
 
 # Structure
 
