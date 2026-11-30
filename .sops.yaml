@@ -12,14 +12,11 @@ keys:
   - &Server-ThinkPad-x240-0 age1hy4qq0gpr59tmsvluxjqssj8z98an6ma2rvehncvksan79pzlc7sy5635j
 creation_rules:
   # Shared by the personal machines (macOS and NixOS), see machines/personal.nix.
-  # The personal key decrypts them anywhere; the machine keys remain recipients.
-  - path_regex: secrets/mac/[^/]+\.(yaml|json|env|ini|sops)$
+  # Only the personal key: every personal machine has it (init-age.sh).
+  - path_regex: secrets/personal/[^/]+\.(yaml|json|env|ini|sops)$
     key_groups:
       - age:
           - *personal-machine
-          - *Nicks-MacBook-Air-0
-          - *Nicks-MacBook-Air-1
-          - *Nicks-Mac-mini-0
   # x2400 only, see machines/server.nix
   - path_regex: secrets/server/[^/]+\.(yaml|json|env|ini|sops)$
     key_groups:

@@ -7,7 +7,7 @@
 # secrets in /run/secrets on both.
 {
   sops = {
-    defaultSopsFile = ../secrets/mac/secrets.yaml;
+    defaultSopsFile = ../secrets/personal/secrets.yaml;
     age.keyFile =
       if pkgs.stdenv.hostPlatform.isDarwin then
         "/Users/${user}/.config/sops/age/keys.txt"
