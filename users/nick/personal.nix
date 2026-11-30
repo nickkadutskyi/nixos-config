@@ -78,6 +78,17 @@ in
     };
   };
 
+  # ~/.ssh/conf.d used to be a symlink into iCloud. Home Manager checks the new
+  # per-file links through it before cleaning up old links, so it wrote them
+  # into the iCloud folder instead (moving the originals to *.hm-backup).
+  # Remove the old directory symlink first; a real directory is left alone.
+  # Can go once every machine has switched past this.
+  home.activation.removeOldSshConfDLink = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
+    if [ -L "$HOME/.ssh/conf.d" ]; then
+      run rm "$HOME/.ssh/conf.d"
+    fi
+  '';
+
   xdg.configFile = {
     "1Password/ssh/agent.toml".text = import ./1p/ssh/agent.nix { inherit machine; };
     "ghostty/config".text = import ./ghostty/config.nix { inherit isDarwin; };
