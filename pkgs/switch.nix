@@ -1,14 +1,53 @@
 { pkgs, ... }:
 # Switches this machine (nix-darwin or NixOS) to nixos-config-private, run as
-# `sudo switch`. When the local nixos-config checkout has uncommitted or
-# unpushed changes, it overrides the GitHub version pinned in the private
-# flake.lock with the checkout.
-# Both checkouts are looked up in the project directories from project-roots.nix,
-# then in ~/.config, where the NixOS machines keep them.
+# `sudo switch` (`sudo switch --dry-run` only reports what it would do).
+#
+# 1. Updates both checkouts from origin: fetches, then moves a checkout to the
+#    new main only when it has no local work (a jj working copy that is an
+#    empty, undescribed commit on main, or a clean git branch). Otherwise, or
+#    when offline, it warns and builds the checkout as it is.
+# 2. Builds nixos-config-private, overriding its locked nixos-config with the
+#    local nixos-config checkout when that has uncommitted changes, is ahead of
+#    the lock, or has diverged from it. A checkout behind the lock is not used:
+#    that would undo changes already in the lock.
+#
+# Both checkouts are looked up in the project directories from
+# project-roots.nix, then in ~/.config, where the NixOS machines keep them.
+# git and jj run as the calling user, so they use the user's SSH agent and
+# config and never write root-owned files into the checkouts.
+let
+  git = "${pkgs.git}/bin/git";
+  jj = "${pkgs.jujutsu}/bin/jj";
+  jq = "${pkgs.jq}/bin/jq";
+  timeout = "${pkgs.coreutils}/bin/timeout";
+  onePasswordAgent =
+    if pkgs.stdenv.hostPlatform.isDarwin then
+      "Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+    else
+      ".1password/agent.sock";
+in
 pkgs.writeShellScriptBin "switch"
   # bash
   ''
-    set -e
+    set -euo pipefail
+
+    DRY_RUN=0
+    case "''${1:-}" in
+      --dry-run) DRY_RUN=1 ;;
+      "") ;;
+      *)
+        echo "usage: sudo switch [--dry-run]" >&2
+        exit 2
+        ;;
+    esac
+
+    RED='\033[0;31m'
+    YELLOW='\033[1;33m'
+    GREEN='\033[0;32m'
+    NC='\033[0m'
+    say() { echo -e "''${GREEN}switch:''${NC} $*"; }
+    warn() { echo -e "''${YELLOW}switch: $*''${NC}" >&2; }
+    loud() { echo -e "''${RED}switch: $*''${NC}" >&2; }
 
     # The caller's home. sudo on NixOS sets HOME to root's, so look it up from
     # SUDO_USER instead of trusting HOME.
@@ -18,9 +57,27 @@ pkgs.writeShellScriptBin "switch"
       USERHOME=''${USERHOME:-$HOME}
     fi
 
+    # The SSH agent for fetching: the caller's, if sudo kept it, otherwise
+    # 1Password's. (On macOS ~/.ssh/config also points ssh at 1Password.)
+    SSH_SOCK=''${SSH_AUTH_SOCK:-}
+    if [ -z "$SSH_SOCK" ] || [ ! -S "$SSH_SOCK" ]; then
+      SSH_SOCK="$USERHOME/${onePasswordAgent}"
+      [ -S "$SSH_SOCK" ] || SSH_SOCK=""
+    fi
+
+    # Runs a command as the calling user with their home (and so their git and
+    # jj config and SSH setup).
+    as_user() {
+      if [ "$(id -u)" -eq 0 ] && [ -n "''${SUDO_USER:-}" ]; then
+        sudo -u "$SUDO_USER" env HOME="$USERHOME" ''${SSH_SOCK:+SSH_AUTH_SOCK="$SSH_SOCK"} "$@"
+      else
+        env ''${SSH_SOCK:+SSH_AUTH_SOCK="$SSH_SOCK"} "$@"
+      fi
+    }
+
     # sudo keeps the caller's HOME, which Nix refuses to use as root ("$HOME is
     # not owned by you"). The checkouts are found through USERHOME, so only Nix
-    # and git see root's home.
+    # sees root's home.
     if [ "$(id -u)" -eq 0 ]; then
       export HOME=~root
     fi
@@ -38,6 +95,70 @@ pkgs.writeShellScriptBin "switch"
       done
     }
 
+    # Fetches a checkout and moves it to the fetched main when it has no local
+    # work. Never fails the switch: on any problem it warns and leaves the
+    # checkout as it is.
+    update_checkout() {
+      local dir=$1 name
+      name=$(basename "$dir")
+
+      if [ -d "$dir/.jj" ]; then
+        local jjr=(${jj} -R "$dir" --quiet) origin parent state
+        if ! as_user ${timeout} 60 "''${jjr[@]}" git fetch 2>/dev/null; then
+          warn "$name: fetch failed (offline?), using it as it is"
+          return 0
+        fi
+        # Compare the working copy's parent with origin's main directly, not
+        # with the local main bookmark, which an earlier fetch may have left
+        # behind.
+        origin=$(as_user "''${jjr[@]}" log -r 'main@origin' --no-graph -T commit_id 2>/dev/null) || origin=""
+        parent=$(as_user "''${jjr[@]}" log -r @- --no-graph -T commit_id 2>/dev/null) || parent=""
+        if [ -z "$origin" ] || [ -z "$parent" ]; then
+          warn "$name: can't find main@origin or a single working-copy parent, using it as it is"
+          return 0
+        fi
+        if [ "$parent" = "$origin" ]; then
+          say "$name: up to date with origin"
+          return 0
+        fi
+        if [ -n "$(as_user "''${jjr[@]}" log -r "$origin & ::$parent" --no-graph -T commit_id 2>/dev/null)" ]; then
+          say "$name: ahead of origin, using it as it is"
+          return 0
+        fi
+        state=$(as_user "''${jjr[@]}" log -r @ --no-graph \
+          -T 'if(empty && description == "", "clean", "work")' 2>/dev/null) || state=work
+        if [ "$state" != clean ] ||
+          [ -z "$(as_user "''${jjr[@]}" log -r "$parent & ::$origin" --no-graph -T commit_id 2>/dev/null)" ]; then
+          warn "$name: behind origin's main (''${origin:0:12}), but the working copy has local work or has diverged; using it as it is"
+          return 0
+        fi
+        if [ "$DRY_RUN" -eq 1 ]; then
+          say "$name: would move the working copy to origin's main (''${origin:0:12})"
+          return 0
+        fi
+        # A new empty working copy needs no signature yet; jj signs it once it
+        # gets changes. This avoids a 1Password prompt for every switch.
+        as_user "''${jjr[@]}" --config signing.behavior=drop new "$origin"
+        say "$name: moved to origin's main (''${origin:0:12})"
+      elif [ -d "$dir/.git" ]; then
+        if ! as_user ${timeout} 60 ${git} -C "$dir" fetch --quiet 2>/dev/null; then
+          warn "$name: fetch failed (offline?), using it as it is"
+          return 0
+        fi
+        if ! as_user ${git} -C "$dir" symbolic-ref -q HEAD >/dev/null ||
+          [ -n "$(as_user ${git} -C "$dir" status --porcelain)" ]; then
+          warn "$name: has local changes or no branch checked out, using it as it is"
+          return 0
+        fi
+        if [ "$DRY_RUN" -eq 1 ]; then
+          say "$name: would fast-forward to its upstream"
+          return 0
+        fi
+        as_user ${git} -C "$dir" merge --ff-only --quiet '@{u}' 2>/dev/null ||
+          warn "$name: can't fast-forward to its upstream, using it as it is"
+      fi
+    }
+
     NIXOS_CONFIG_LOCAL=$(find_checkout nixos-config)
     NIXOS_CONFIG_PRIVATE=$(find_checkout nixos-config-private)
 
@@ -46,88 +167,51 @@ pkgs.writeShellScriptBin "switch"
       exit 1
     fi
 
-    RED='\033[0;31m'
-    YELLOW='\033[1;33m'
-    NC='\033[0m' # No Color
+    # 1. Update both checkouts from origin.
+    update_checkout "$NIXOS_CONFIG_PRIVATE"
+    [ -n "$NIXOS_CONFIG_LOCAL" ] && update_checkout "$NIXOS_CONFIG_LOCAL"
 
-    rebuild_switch() {
-      ${if pkgs.stdenv.hostPlatform.isDarwin then ''nix run nix-darwin -- switch "$@"'' else ''nixos-rebuild switch "$@"''}
-    }
+    # 2. Decide whether to override the locked nixos-config with the local one.
+    OVERRIDE=()
+    if [ -n "$NIXOS_CONFIG_LOCAL" ] && [ -e "$NIXOS_CONFIG_LOCAL/.git" ]; then
+      LOCK_COMMIT=$(${jq} -r '.nodes["nixos-config"].locked.rev // empty' "$NIXOS_CONFIG_PRIVATE/flake.lock")
+      LOCAL_COMMIT=$(as_user ${git} -C "$NIXOS_CONFIG_LOCAL" rev-parse HEAD)
+      DIRTY=$(as_user ${git} -C "$NIXOS_CONFIG_LOCAL" status --porcelain)
+      is_ancestor() { as_user ${git} -C "$NIXOS_CONFIG_LOCAL" merge-base --is-ancestor "$1" "$2" 2>/dev/null; }
+      LOCK_SHORT=''${LOCK_COMMIT:0:12}
+      LOCAL_SHORT=''${LOCAL_COMMIT:0:12}
 
-    # Function to run switch with override
-    run_with_override() {
-      local reason="$1"
-      echo -e "''${RED}Using local nixos-config override: ''${reason}''${NC}"
-      rebuild_switch --flake "$NIXOS_CONFIG_PRIVATE" \
-        --override-input nixos-config "git+file://$NIXOS_CONFIG_LOCAL"
-    }
-
-    # Function to run switch without override
-    run_without_override() {
-      rebuild_switch --flake "$NIXOS_CONFIG_PRIVATE"
-    }
-
-    # Check if local nixos-config exists
-    if [ -z "$NIXOS_CONFIG_LOCAL" ] || [ ! -d "$NIXOS_CONFIG_LOCAL/.git" ]; then
-      # Local repo doesn't exist, run without override
-      run_without_override
-      exit 0
-    fi
-
-    cd "$NIXOS_CONFIG_LOCAL"
-
-    # Git reads the user's global config (and its core.excludesfile, which
-    # ignores .DS_Store and similar) from HOME, which is root's under sudo.
-    git() { HOME="$USERHOME" command git "$@"; }
-
-    # 1. Check for uncommitted changes (dirty working tree)
-    # Check both staged and unstaged changes, ignoring detached HEAD state
-    if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
-      run_with_override "repository has uncommitted changes"
-      exit 0
-    fi
-
-    # 2. Check for unpushed commits
-    # First check if we're in detached HEAD state (common with jujutsu)
-    if ! git symbolic-ref -q HEAD >/dev/null 2>&1; then
-      # In detached HEAD state, switch to main branch
-      git checkout main >/dev/null 2>&1 || git checkout master >/dev/null 2>&1 || true
-    fi
-
-    LOCAL_COMMIT=$(git rev-parse HEAD)
-    REMOTE_BRANCH=$(git rev-parse --abbrev-ref --symbolic-full-name @{u} 2>/dev/null || echo "")
-
-    if [ -n "$REMOTE_BRANCH" ]; then
-      REMOTE_COMMIT=$(git rev-parse "$REMOTE_BRANCH" 2>/dev/null || echo "")
-      if [ -n "$REMOTE_COMMIT" ] && [ "$LOCAL_COMMIT" != "$REMOTE_COMMIT" ]; then
-        # Check if local is ahead of remote
-        if git merge-base --is-ancestor "$REMOTE_COMMIT" "$LOCAL_COMMIT" 2>/dev/null; then
-          run_with_override "repository has unpushed commits"
-          exit 0
+      if [ -n "$DIRTY" ]; then
+        OVERRIDE=(--override-input nixos-config "git+file://$NIXOS_CONFIG_LOCAL")
+        loud "using the local nixos-config: it has uncommitted changes (on $LOCAL_SHORT)"
+        if [ -n "$LOCK_COMMIT" ] && ! is_ancestor "$LOCK_COMMIT" "$LOCAL_COMMIT"; then
+          loud "  and it doesn't contain the locked commit $LOCK_SHORT, so changes in the lock may be missing"
         fi
+      elif [ -z "$LOCK_COMMIT" ]; then
+        warn "no locked nixos-config revision in flake.lock, building without override"
+      elif [ "$LOCAL_COMMIT" = "$LOCK_COMMIT" ]; then
+        say "local nixos-config matches the lock ($LOCK_SHORT)"
+      elif is_ancestor "$LOCK_COMMIT" "$LOCAL_COMMIT"; then
+        OVERRIDE=(--override-input nixos-config "git+file://$NIXOS_CONFIG_LOCAL")
+        loud "using the local nixos-config: $LOCAL_SHORT is ahead of the lock ($LOCK_SHORT)"
+      elif is_ancestor "$LOCAL_COMMIT" "$LOCK_COMMIT"; then
+        warn "local nixos-config ($LOCAL_SHORT) is behind the lock ($LOCK_SHORT), using the lock"
+      else
+        OVERRIDE=(--override-input nixos-config "git+file://$NIXOS_CONFIG_LOCAL")
+        loud "using the local nixos-config ($LOCAL_SHORT): it has diverged from the lock ($LOCK_SHORT) or the lock's commit isn't in it"
+        loud "  changes only in the lock are missing from this build"
       fi
+    else
+      say "no local nixos-config checkout, using the lock"
     fi
 
-    # 3. Check if HEAD differs from lock file commit
-    LOCK_FILE="$NIXOS_CONFIG_PRIVATE/flake.lock"
-    if [ -f "$LOCK_FILE" ]; then
-      # Extract the nixos-config commit from lock file
-      LOCK_COMMIT=$(nix eval --raw --impure --expr "
-        let
-          lockFile = builtins.fromJSON (builtins.readFile \"$LOCK_FILE\");
-          nixosConfigNode = lockFile.nodes.nixos-config or null;
-        in
-          if nixosConfigNode != null && nixosConfigNode ? locked && nixosConfigNode.locked ? rev
-          then nixosConfigNode.locked.rev
-          else \"\"
-      " 2>/dev/null || echo "")
-
-      if [ -n "$LOCK_COMMIT" ] && [ "$LOCAL_COMMIT" != "$LOCK_COMMIT" ]; then
-        echo -e "''${YELLOW}Warning: Local nixos-config HEAD ($LOCAL_COMMIT) differs from lock file ($LOCK_COMMIT)''${NC}"
-        echo -e "''${YELLOW}Running without override - will use GitHub version from lock file''${NC}"
-      fi
+    # 3. Build and switch.
+    CMD=(${
+      if pkgs.stdenv.hostPlatform.isDarwin then "nix run nix-darwin -- switch" else "nixos-rebuild switch"
+    } --flake "$NIXOS_CONFIG_PRIVATE" "''${OVERRIDE[@]}")
+    if [ "$DRY_RUN" -eq 1 ]; then
+      say "would run: ''${CMD[*]}"
+      exit 0
     fi
-
-    # 4. Repository is clean and up to date (or lock file check failed/matched)
-    run_without_override
+    "''${CMD[@]}"
   ''
