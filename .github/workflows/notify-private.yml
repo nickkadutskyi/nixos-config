@@ -20,4 +20,10 @@ jobs:
       - name: Start nixos-config-private's bump workflow
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_ACTIONS_TOKEN }}
-        run: gh workflow run bump.yml -R nickkadutskyi/nixos-config-private
+        # The REST dispatch endpoint needs only Actions: write. (`gh workflow
+        # run` first looks up the default branch over GraphQL, which this
+        # token can't read.)
+        run: >-
+          gh api --method POST
+          repos/nickkadutskyi/nixos-config-private/actions/workflows/bump.yml/dispatches
+          -f ref=main
