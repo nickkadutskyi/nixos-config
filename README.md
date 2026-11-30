@@ -98,7 +98,7 @@ keys in 1Password (`~/.config/sops/age/keys.txt` holds both):
 
 | Key | 1Password | Decrypts |
 |---|---|---|
-| personal | vault and item `Personal-Machine` | `secrets/mac/`, shared by all personal machines |
+| personal | vault and item `Personal-Machine` | `secrets/personal/`, shared by all personal machines |
 | machine | vault and item `<Hostname>` | secrets for that machine only, e.g. `secrets/server/` |
 
 Recipients are in `.sops.yaml`. After changing them, run
