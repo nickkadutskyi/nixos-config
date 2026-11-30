@@ -1,4 +1,9 @@
-{ isDarwin, lib, pkgs, ... }:
+{
+  isDarwin,
+  lib,
+  pkgs,
+  ...
+}:
 # toml
 ''
   [user]

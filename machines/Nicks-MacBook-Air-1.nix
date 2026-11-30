@@ -2,26 +2,34 @@
 # your system.  Help is available in the configuration.nix(5) man page
 # and in the NixOS manual (accessible by running ‘nixos-help’).
 
-{ config, pkgs, lib, ... }:
+{
+  config,
+  pkgs,
+  lib,
+  ...
+}:
 
 {
-  imports =
-    [ # Include the results of the hardware scan.
-      ./hardware/Nicks-MacBook-Air-1.nix
-      ./shared.nix
-      ./nixos-personal.nix
-    ];
+  imports = [
+    # Include the results of the hardware scan.
+    ./hardware/Nicks-MacBook-Air-1.nix
+    ./shared.nix
+    ./nixos-personal.nix
+  ];
 
   # Bootloader.
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
 
   nix.settings = {
-    extra-experimental-features = ["nix-command" "flakes"];
+    extra-experimental-features = [
+      "nix-command"
+      "flakes"
+    ];
   };
 
-
-  boot.initrd.luks.devices."luks-3f43ec5d-e1b1-4e37-b8a5-3eef888b9d29".device = "/dev/disk/by-uuid/3f43ec5d-e1b1-4e37-b8a5-3eef888b9d29";
+  boot.initrd.luks.devices."luks-3f43ec5d-e1b1-4e37-b8a5-3eef888b9d29".device =
+    "/dev/disk/by-uuid/3f43ec5d-e1b1-4e37-b8a5-3eef888b9d29";
 
   # SSH into the initrd to unlock the disks remotely, like x2400:
   #   ssh mba1_initrd_lan_eth
@@ -222,9 +230,12 @@
   users.users."nick" = {
     isNormalUser = true;
     description = "Nick Kadutskyi";
-    extraGroups = [ "networkmanager" "wheel" ];
+    extraGroups = [
+      "networkmanager"
+      "wheel"
+    ];
     packages = with pkgs; [
-    #  thunderbird
+      #  thunderbird
     ];
   };
 
@@ -237,8 +248,8 @@
   # List packages installed in system profile. To search, run:
   # $ nix search wget
   environment.systemPackages = with pkgs; [
-  #  vim # Do not forget to add an editor to edit configuration.nix! The Nano editor is also installed by default.
-  #  wget
+    #  vim # Do not forget to add an editor to edit configuration.nix! The Nano editor is also installed by default.
+    #  wget
     neovim
     git
     jujutsu
@@ -275,4 +286,3 @@
   system.stateVersion = "26.05"; # Did you read the comment?
 
 }
-
