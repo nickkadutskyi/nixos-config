@@ -40,6 +40,44 @@ in
     # `switch` to apply nixos-config-private on this machine (asks for sudo itself)
     pkgs.switch
   ];
+  #---------------------------------------------------------------------
+  # SSH
+  #---------------------------------------------------------------------
+  # Hosts come from conf.d, which nixos-config-private fills (it holds IPs,
+  # ports and client servers). Keys live in 1Password; IdentityFile lists the
+  # public halves so ssh offers only those, through 1Password's agent.
+  programs.ssh = {
+    includes = [ "conf.d/*" ];
+    settings = {
+      # Has to come first to set IdentityAgent. Over SSH (SSH_CONNECTION) use
+      # the forwarded agent instead of this machine's 1Password, which would
+      # wait for approval on a screen nobody is looking at. NO1P forces the
+      # same, with the private keys on disk.
+      "no1p" = lib.hm.dag.entryBefore [ "all" ] {
+        header = "Match host * exec \"[ ! -z \\\"\$NO1P\\\" -o ! -z \\\"\$SSH_CONNECTION\\\" ]\"";
+        IdentityFile = [
+          "${homeDir}/.ssh/${machine}"
+          "${homeDir}/.ssh/EPDS"
+          "${homeDir}/.ssh/CUTN"
+        ];
+        IdentityAgent = "SSH_AUTH_SOCK";
+      };
+      "all" = {
+        header = "Host *";
+        IdentityFile = [
+          "${./ssh + "/${machine}.pub"}"
+          "${./ssh/EPDS.pub}"
+          "${./ssh/CUTN.pub}"
+        ];
+        IdentityAgent =
+          if isDarwin then
+            "${homeDir}/Library/Group\\ Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+          else
+            "${homeDir}/.1password/agent.sock";
+      };
+    };
+  };
+
   xdg.configFile = {
     "1Password/ssh/agent.toml".text = import ./1p/ssh/agent.nix { inherit machine; };
     "ghostty/config".text = import ./ghostty/config.nix { inherit isDarwin; };
