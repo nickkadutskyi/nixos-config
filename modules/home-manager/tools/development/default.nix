@@ -102,10 +102,9 @@ in
     # the working copy commit up to date. Binary wrappers avoid starting bash on
     # every prompt. The shim is linked outside /nix/store because starship's
     # nix_shell heuristic treats any /nix/store entry in PATH as a nix shell.
-    xdg.dataFile."starship/bin/jj".source =
-      pkgs.runCommand "jj-ignore-working-copy" {
-        nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
-      } "makeWrapper ${pkgs.jujutsu}/bin/jj $out --add-flags --ignore-working-copy";
+    xdg.dataFile."starship/bin/jj".source = pkgs.runCommand "jj-ignore-working-copy" {
+      nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
+    } "makeWrapper ${pkgs.jujutsu}/bin/jj $out --add-flags --ignore-working-copy";
     programs.starship.package = pkgs.symlinkJoin {
       name = "starship";
       meta.mainProgram = "starship"; # for lib.getExe in the starship module

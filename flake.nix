@@ -128,6 +128,20 @@
     in
     {
       inherit mkSystem;
+
+      # `nix fmt` formats every .nix file the way Neovim does: conform runs
+      # nixfmt with -w taken from max_line_length in .editorconfig, which is
+      # 120 here (Neovim reads it even though the line is commented out).
+      # nixos-config-private reuses this, so both repos share one nixfmt.
+      formatter = nixpkgs.lib.genAttrs [ "aarch64-darwin" "x86_64-linux" ] (
+        system:
+        nixpkgs.legacyPackages.${system}.nixfmt-tree.override {
+          settings.formatter.nixfmt.options = [
+            "-w"
+            "120"
+          ];
+        }
+      );
       darwinConfigurations.Nicks-MacBook-Air-0 = mkSystem "Nicks-MacBook-Air-0" {
         system = "aarch64-darwin";
         user = "nick";

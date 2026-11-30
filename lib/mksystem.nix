@@ -64,9 +64,7 @@ let
 
   # Machine specific configuration, equivalent to
   # NixOS configuration.nix and hardware-configuration.nix
-  machineConfigs = builtins.filter builtins.pathExists (
-    map (root: root + "/machines/${machine}.nix") layers
-  );
+  machineConfigs = builtins.filter builtins.pathExists (map (root: root + "/machines/${machine}.nix") layers);
 
   # OS configuration
   systemConfigs = fromLayers "systems";

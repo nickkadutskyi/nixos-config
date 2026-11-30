@@ -51,12 +51,7 @@ pkgs.writeShellScriptBin "switch"
     NC='\033[0m' # No Color
 
     rebuild_switch() {
-      ${
-        if pkgs.stdenv.hostPlatform.isDarwin then
-          ''nix run nix-darwin -- switch "$@"''
-        else
-          ''nixos-rebuild switch "$@"''
-      }
+      ${if pkgs.stdenv.hostPlatform.isDarwin then ''nix run nix-darwin -- switch "$@"'' else ''nixos-rebuild switch "$@"''}
     }
 
     # Function to run switch with override
