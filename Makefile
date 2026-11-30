@@ -195,7 +195,7 @@ remote/secrets:
 	op read "op://${NIXNAME}/${NIXNAME}/private key?ssh-format=openssh" | \
         ssh $(SSH_OPTIONS) -p$(NIXPORT) $(NIXUSER)@$(NIXADDR) \
           "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat > ~/.ssh/${NIXNAME} && chmod 600 ~/.ssh/${NIXNAME}"
-	# AGE keys
-	op read "op://${NIXNAME}/${NIXNAME}/private key?ssh-format=openssh" | \
-      ssh-to-age -private-key -i - | ssh $(SSH_OPTIONS) -p$(NIXPORT) $(NIXUSER)@$(NIXADDR) \
-        "mkdir -p ~/.config/sops/age && chmod 700 ~/.config/sops/age && cat > ~/.config/sops/age/keys.txt && chmod 600 ~/.config/sops/age/keys.txt"
+	# AGE keys: the machine key only (not a personal machine), written by
+	# init-age.sh like everywhere else, keeping any other keys in keys.txt
+	INIT_AGE_SSH="ssh $(SSH_OPTIONS) -p$(NIXPORT)" $(MAKEFILE_DIR)/init-age.sh \
+	  --ssh $(NIXUSER)@$(NIXADDR) --machine-only $(NIXNAME)

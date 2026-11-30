@@ -17,6 +17,9 @@
 #   --dry-run       read and check everything, but don't write keys.txt
 #   HOSTNAME        defaults to this machine's (macOS LocalHostName)
 #
+# INIT_AGE_SSH overrides the ssh command for --ssh, with any options, e.g.
+#   INIT_AGE_SSH="ssh -p 2222 -o StrictHostKeyChecking=no" ./init-age.sh --ssh ...
+#
 # Other keys already in keys.txt are kept. Needs op (signed in, e.g. through
 # the 1Password app's CLI integration), ssh-to-age and age-keygen; on a fresh
 # machine: nix shell nixpkgs#_1password-cli nixpkgs#ssh-to-age nixpkgs#age
@@ -35,7 +38,7 @@ while [ $# -gt 0 ]; do
     --ssh) DEST=${2:?--ssh needs a destination}; shift 2 ;;
     --machine-only) MACHINE_ONLY=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
-    -h | --help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,/^[^#]/{/^#/s/^# \{0,1\}//p;}' "$0"; exit 0 ;;
     -*) echo "unknown option: $1" >&2; exit 2 ;;
     *) HOST=$1; shift ;;
   esac
@@ -52,9 +55,10 @@ done
 
 # Runs a command on the target machine (here, or DEST over SSH).
 # The command runs in the target's shell, so ~ means the target's home there.
-# shellcheck disable=SC2029
+# INIT_AGE_SSH is a command line with options, so it's split on purpose.
+# shellcheck disable=SC2029,SC2086
 on_target() {
-  if [ -n "$DEST" ]; then ssh "$DEST" "$@"; else bash -c "$*"; fi
+  if [ -n "$DEST" ]; then ${INIT_AGE_SSH:-ssh} "$DEST" "$@"; else bash -c "$*"; fi
 }
 
 if [ -z "$HOST" ]; then
