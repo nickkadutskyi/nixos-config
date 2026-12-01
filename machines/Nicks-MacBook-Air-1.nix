@@ -122,6 +122,50 @@
     HandleLidSwitch = "suspend";
     HandleLidSwitchExternalPower = "ignore";
   };
+  # Unplugging with the lid closed would suspend right away (logind's lid
+  # action, or GNOME's idle suspend once idle past 2 minutes). Stay awake for
+  # 30 seconds after unplugging instead, so an SSH session survives unplugging
+  # and opening the lid. This holds a sleep and lid-switch block inhibitor
+  # while the lid is closed on the charger, and for 30 seconds after the last
+  # time it was, so it's already held at the moment of unplugging. Opening the
+  # lid releases it; when it expires, logind suspends for the closed lid.
+  # While it's held, suspend from SSH with `systemctl suspend -i`.
+  systemd.services.lid-closed-unplug-grace = {
+    description = "Stay awake 30 seconds after unplugging with the lid closed";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "systemd-logind.service" ];
+    path = [
+      config.systemd.package
+      pkgs.gnugrep
+      pkgs.procps
+    ];
+    script = ''
+      awake_until=0
+      hold=
+      while true; do
+        now=$(date +%s)
+        if grep -q open /proc/acpi/button/lid/LID0/state; then
+          awake_until=0
+        elif [ "$(cat /sys/class/power_supply/ADP1/online)" = 1 ]; then
+          awake_until=$((now + 30))
+        fi
+        if [ "$now" -lt "$awake_until" ] && [ -z "$hold" ]; then
+          echo "Lid closed on the charger: holding off suspend"
+          systemd-inhibit --what=sleep:handle-lid-switch --mode=block \
+            --who="Lid closed on charger" \
+            --why="Keep SSH up for 30 seconds after unplugging" \
+            sleep infinity &
+          hold=$!
+        elif [ "$now" -ge "$awake_until" ] && [ -n "$hold" ]; then
+          echo "Releasing suspend hold"
+          pkill -P "$hold" sleep
+          wait "$hold"
+          hold=
+        fi
+        sleep 1
+      done
+    '';
+  };
   # Wake from suspend when the charger is plugged in (ADP1 in
   # /proc/acpi/wakeup, disabled by default), so a closed Air that slept on
   # battery comes back for SSH and Rex once it's charging.
