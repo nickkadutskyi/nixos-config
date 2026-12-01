@@ -68,7 +68,8 @@ let
           server=()
           if [ "$host" != "$label" ]; then server=(-S "$host"); fi
           while true; do
-            check
+            # errexit would end this host's loop the first time it is unreachable.
+            check || true
             sleep 3
           done
         ) &
