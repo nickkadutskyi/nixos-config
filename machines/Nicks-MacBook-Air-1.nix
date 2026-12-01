@@ -149,6 +149,12 @@
         elif [ "$(cat /sys/class/power_supply/ADP1/online)" = 1 ]; then
           awake_until=$((now + 30))
         fi
+        # systemd-inhibit exits if logind refuses the lock, such as while
+        # still resuming from suspend; retry on the next pass.
+        if [ -n "$hold" ] && ! kill -0 "$hold" 2>/dev/null; then
+          echo "Suspend hold ended; retrying"
+          hold=
+        fi
         if [ "$now" -lt "$awake_until" ] && [ -z "$hold" ]; then
           echo "Lid closed on the charger: holding off suspend"
           systemd-inhibit --what=sleep:handle-lid-switch --mode=block \
