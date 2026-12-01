@@ -55,7 +55,11 @@ in
         source ${./vim/vimrc}
         ${builtins.readFile ./vim/ideavimrc}
       '';
-      "jj/config.toml".text = import ./jj/config.nix { inherit isDarwin lib pkgs; };
+      "jj/config.toml".text = import ./jj/config.nix {
+        inherit isDarwin lib pkgs;
+        # Verify signatures against the same signers as git
+        allowedSigners = config.programs.git.settings.gpg.ssh.allowedSignersFile or null;
+      };
       "opencode/opencode.json".source = ./opencode/opencode.json;
     };
     home.file = {
