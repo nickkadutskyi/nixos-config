@@ -2,6 +2,7 @@
   isDarwin,
   lib,
   pkgs,
+  allowedSigners ? null,
   ...
 }:
 # toml
@@ -40,6 +41,7 @@
         program = "${lib.getExe' pkgs._1password-gui "op-ssh-sign"}"
       ''
   }
+  ${lib.optionalString (allowedSigners != null) ''allowed-signers = "${allowedSigners}"''}
 
   [aliases]
   b = ["bookmark"]
