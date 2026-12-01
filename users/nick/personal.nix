@@ -13,6 +13,13 @@
 let
   homeDir = config.home.homeDirectory;
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+  # Each personal machine's Rex label, as its Rex app and the other machines'
+  # Rex hosts know it.
+  rexLabels = {
+    "Nicks-Mac-mini-0" = "mini0";
+    "Nicks-MacBook-Air-0" = "mba0";
+    "Nicks-MacBook-Air-1" = "mba1";
+  };
 in
 {
   #---------------------------------------------------------------------
@@ -62,7 +69,7 @@ in
         ];
         IdentityAgent = "SSH_AUTH_SOCK";
       };
-      "all" = {
+      "all" = lib.hm.dag.entryAfter [ "rex-forwarded-agent" ] {
         header = "Host *";
         IdentityFile = [
           "${./ssh + "/${machine}.pub"}"
@@ -75,6 +82,26 @@ in
           else
             "${homeDir}/.1password/agent.sock";
       };
+    };
+  };
+
+  #---------------------------------------------------------------------
+  # Rex SSH agent forwarding
+  #---------------------------------------------------------------------
+  # Working in a Rex session on another personal machine, ssh and commit
+  # signing there ask 1Password on the machine you sit at, so approvals show up
+  # where you are. Only the Macs run the Rex app that sessions are used from;
+  # every personal machine accepts the forwarded agent.
+  services.rex-ssh-agent = {
+    label = rexLabels.${machine};
+    forward = {
+      enable = isDarwin;
+      to = lib.attrValues rexLabels;
+    };
+    receive = {
+      enable = true;
+      # The commit signing key; only 1Password has it.
+      key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINUOOm/kpbXdO0Zg7XzDK3W67QUCZ/jutXK8w+pgoZqq";
     };
   };
 

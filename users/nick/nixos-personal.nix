@@ -24,8 +24,9 @@ in
   programs.git = {
     settings = {
       gpg = {
-        # On macOS 1Password is used for signing using ssh key
-        ssh.program = "${lib.getExe' pkgs._1password-gui "op-ssh-sign"}";
+        # 1Password is used for signing using ssh key; rex-ssh-agent's signer
+        # replaces it where it receives forwarded agents
+        ssh.program = lib.mkDefault "${lib.getExe' pkgs._1password-gui "op-ssh-sign"}";
       };
     };
   };

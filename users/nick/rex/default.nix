@@ -73,6 +73,8 @@ in
 
     "Workspace.sshAgentChoice" = "1password";
 
+    # rex-ssh-agent's forwarder finds this machine's app by it.
+    "rex.client.label" = config.services.rex-ssh-agent.label;
     "rex.server.web-client-origin-patterns" = [ "https://rex.superlogical.com" ];
     # Each machine sets its own rex.server.tailnet-hostname.
     "rex.server.tailnet-enabled" = true;

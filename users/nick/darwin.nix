@@ -97,8 +97,11 @@ in
   programs.git = {
     settings = {
       gpg = {
-        # On macOS 1Password is used for signing using ssh key
-        ssh.program = lib.mkIf isDarwin "/Applications/1Password.app/Contents/MacOS/op-ssh-sign";
+        # On macOS 1Password is used for signing using ssh key; rex-ssh-agent's
+        # signer replaces it where it receives forwarded agents
+        ssh.program = lib.mkIf isDarwin (
+          lib.mkDefault "/Applications/1Password.app/Contents/MacOS/op-ssh-sign"
+        );
       };
     };
   };
