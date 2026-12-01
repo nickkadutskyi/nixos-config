@@ -29,51 +29,58 @@ let
       hosts=(${lib.escapeShellArgs cfg.forward.to})
 
       rex() { ${lib.escapeShellArg cfg.forward.rex} --autostart=false "$@"; }
-      # A host that is asleep fails fast instead of holding up the others.
-      poll() { rex --timeout 3s "$@"; }
+      # Reaching a host can take over 3s, and one that is asleep takes the
+      # whole timeout; each host is watched on its own so neither holds up the
+      # others.
+      poll() { rex --timeout 10s "$@"; }
       declare -A owned=() forwarder=()
 
-      while true; do
-        for host in "''${hosts[@]}"; do
+      check() {
+        me=$(poll "''${server[@]}" client ls --json | jq -c --arg label "$label" \
+          '[.clients[] | select(.info.kind == "app" and .info.label == $label) | .client_id]') || return
+        forwards=$(poll "''${server[@]}" forward ls --json) || return
+        sessions=$(poll "''${server[@]}" ls --json | jq -r '.sessions[].session_id') || return
+
+        for session in $sessions; do
+          key="$host $session"
+          blocks=$(poll "''${server[@]}" block ls -s "$session" --json) || continue
+          now=$(jq --argjson me "$me" \
+            'any(.blocks[]; .creator_name == "com.superlogical.terminal" and (.owner | IN($me[])))' <<<"$blocks")
+
+          pid=''${forwarder[$key]:-}
+          if [ "$now" = true ] && ! { [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; }; then
+            up=$(jq -n --argjson blocks "$blocks" --argjson forwards "$forwards" --arg session "$session" '
+              [$blocks.blocks[] | select(.label // "" | startswith("fwd -R ssh-agent:")) | .block_id] as $agents
+              | any($forwards.forwards[]; .session_id == $session and .state == "active" and (.block_id | IN($agents[])))')
+            if [ "''${owned[$key]:-false}" = false ] || [ "$up" = false ]; then
+              echo "forwarding $agent to $session on $host"
+              rex "''${server[@]}" forward ssh-agent --session "$session" --agent "$agent" &
+              forwarder[$key]=$!
+            fi
+          fi
+          owned[$key]=$now
+        done
+      }
+
+      for host in "''${hosts[@]}"; do
+        (
           # This machine's own server is reached without -S.
           server=()
           if [ "$host" != "$label" ]; then server=(-S "$host"); fi
-
-          me=$(poll "''${server[@]}" client ls --json | jq -c --arg label "$label" \
-            '[.clients[] | select(.info.kind == "app" and .info.label == $label) | .client_id]') || continue
-          forwards=$(poll "''${server[@]}" forward ls --json) || continue
-          sessions=$(poll "''${server[@]}" ls --json | jq -r '.sessions[].session_id') || continue
-
-          for session in $sessions; do
-            key="$host $session"
-            blocks=$(poll "''${server[@]}" block ls -s "$session" --json) || continue
-            now=$(jq --argjson me "$me" \
-              'any(.blocks[]; .creator_name == "com.superlogical.terminal" and (.owner | IN($me[])))' <<<"$blocks")
-
-            pid=''${forwarder[$key]:-}
-            if [ "$now" = true ] && ! { [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; }; then
-              up=$(jq -n --argjson blocks "$blocks" --argjson forwards "$forwards" --arg session "$session" '
-                [$blocks.blocks[] | select(.label // "" | startswith("fwd -R ssh-agent:")) | .block_id] as $agents
-                | any($forwards.forwards[]; .session_id == $session and .state == "active" and (.block_id | IN($agents[])))')
-              if [ "''${owned[$key]:-false}" = false ] || [ "$up" = false ]; then
-                echo "forwarding $agent to $session on $host"
-                rex "''${server[@]}" forward ssh-agent --session "$session" --agent "$agent" &
-                forwarder[$key]=$!
-              fi
-            fi
-            owned[$key]=$now
+          while true; do
+            check
+            sleep 3
           done
-        done
-        sleep 3
+        ) &
       done
+      wait
     '';
   };
 
-  # Succeeds in a Rex terminal whose agent offers receive.key, the agent a
-  # forwarder lends. Without a forward the terminal gets the agent the Rex
-  # server started with, such as macOS's empty launchd agent or GNOME Keyring's.
+  # Succeeds when SSH_AUTH_SOCK offers receive.key: the agent a Rex forwarder
+  # lends, or one forwarded with ssh -A. Otherwise SSH_AUTH_SOCK is this
+  # machine's own agent, such as macOS's empty launchd agent or GNOME Keyring's.
   forwardedAgent = pkgs.writeShellScript "rex-forwarded-agent" ''
-    [ -n "''${REX_BLOCK:-}" ] || exit 1
     ${pkgs.coreutils}/bin/timeout 5 ${pkgs.openssh}/bin/ssh-add -L 2>/dev/null |
       ${pkgs.gnugrep}/bin/grep -qF ${lib.escapeShellArg cfg.receive.key}
   '';
@@ -128,7 +135,7 @@ in
     };
 
     receive = {
-      enable = lib.mkEnableOption "ssh, git and jj signing in Rex terminals using an agent another machine forwards";
+      enable = lib.mkEnableOption "ssh, git and jj signing using an agent another machine forwards, through Rex or ssh -A";
       key = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
         default = null;
