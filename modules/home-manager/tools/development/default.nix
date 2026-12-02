@@ -71,7 +71,9 @@ in
           region = us-west-2
           [profile epicure-nimbi-prod]
           region = us-west-2
-        '';
+          [profile kadu-main]
+          region = us-west-2
+          '';
     };
 
     #---------------------------------------------------------------------
