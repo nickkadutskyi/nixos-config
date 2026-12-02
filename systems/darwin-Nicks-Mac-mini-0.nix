@@ -40,6 +40,23 @@
     };
   };
 
+  # File sharing without guest access (only logins, over the LAN or Tailscale),
+  # and Internet Sharing off: it only ever shared Ethernet to a USB adapter for
+  # setting up x2400, and it runs a DNS server on every interface. nix-darwin
+  # has no options for either, so set them here and only when they drift.
+  system.activationScripts.postActivation.text = ''
+    if [ "$(/usr/bin/defaults read /Library/Preferences/SystemConfiguration/com.apple.smb.server AllowGuestAccess 2>/dev/null)" != 0 ]; then
+      echo "Disabling SMB guest access..."
+      /usr/sbin/sysadminctl -smbGuestAccess off
+    fi
+    nat=/Library/Preferences/SystemConfiguration/com.apple.nat.plist
+    if [ "$(/usr/libexec/PlistBuddy -c 'Print :NAT:Enabled' "$nat" 2>/dev/null)" = 1 ]; then
+      echo "Turning off Internet Sharing..."
+      /usr/libexec/PlistBuddy -c 'Set :NAT:Enabled 0' "$nat"
+      /bin/launchctl bootout system/com.apple.NetworkSharing 2>/dev/null || true
+    fi
+  '';
+
   users.users.${user} = {
     openssh.authorizedKeys.keys = [
       (builtins.readFile ../users/${user}/ssh/Nicks-MacBook-Air-0.pub)
