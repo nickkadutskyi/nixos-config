@@ -186,6 +186,7 @@
       "karabiner-elements"
       "little-snitch"
       "mullvad-vpn"
+      "openusage"
       "pandora"
       "rapidapi"
       "splashtop-business"
