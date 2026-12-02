@@ -23,7 +23,11 @@ let
       # one of its terminals, which the app takes when you type in it. A session
       # has one forwarded agent and the newest wins, so forward when this machine
       # takes a terminal there, and again while it owns one but no forward is up
-      # (after a restart, a lost connection or a crash).
+      # (after a restart, a lost connection or a crash). Also take it back when
+      # another machine's forward is up but no other app owns a terminal there:
+      # that forward is left over from typing there briefly, and keeping it
+      # would sign with, and ask for approval on, a machine nobody is at. While
+      # both own terminals the newest still wins, so they don't take turns.
       label=${lib.escapeShellArg cfg.label}
       agent=${lib.escapeShellArg cfg.forward.agent}
       hosts=(${lib.escapeShellArgs cfg.forward.to})
@@ -52,7 +56,9 @@ let
             up=$(jq -n --argjson blocks "$blocks" --argjson forwards "$forwards" --arg session "$session" '
               [$blocks.blocks[] | select(.label // "" | startswith("fwd -R ssh-agent:")) | .block_id] as $agents
               | any($forwards.forwards[]; .session_id == $session and .state == "active" and (.block_id | IN($agents[])))')
-            if [ "''${owned[$key]:-false}" = false ] || [ "$up" = false ]; then
+            others=$(jq --argjson me "$me" \
+              'any(.blocks[]; .creator_name == "com.superlogical.terminal" and .owner != null and (.owner | IN($me[]) | not))' <<<"$blocks")
+            if [ "''${owned[$key]:-false}" = false ] || [ "$up" = false ] || [ "$others" = false ]; then
               echo "forwarding $agent to $session on $host"
               rex "''${server[@]}" forward ssh-agent --session "$session" --agent "$agent" &
               forwarder[$key]=$!
