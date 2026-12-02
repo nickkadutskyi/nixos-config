@@ -81,8 +81,6 @@ pkgs.writeShellScriptBin "list-projects"
     {
       # Repos inside ~/.config, such as nvim or nixpkgs configs
       $FD -t d -H '^.git$' ~/.config --min-depth 2 --max-depth 3 -x echo {//}
-      ${pkgs.lib.concatMapStrings (root: ''
-        list_root_projects ~/${root}
-      '') (import ./project-roots.nix)}
+      list_root_projects ~/Developer
     } | sort -ru
   ''

@@ -16,8 +16,8 @@
 #    the lock, or has diverged from it. A checkout behind the lock is not used:
 #    that would undo changes already in the lock.
 #
-# Both checkouts are looked up in the project directories from
-# project-roots.nix, then in ~/.config, where the NixOS machines keep them.
+# Both checkouts are looked up in ~/Developer, then in ~/.config, where the
+# NixOS machines keep them.
 # git and jj always run as the calling user, so they never write root-owned
 # files into the checkouts.
 let
@@ -98,7 +98,7 @@ pkgs.writeShellScriptBin "switch"
       export HOME=~root
     fi
 
-    PROJECT_ROOTS=(${pkgs.lib.escapeShellArgs (import ./project-roots.nix ++ [ ".config" ])})
+    PROJECT_ROOTS=(Developer .config)
 
     # Prints the first $USERHOME/<root>/<name> that exists.
     find_checkout() {
