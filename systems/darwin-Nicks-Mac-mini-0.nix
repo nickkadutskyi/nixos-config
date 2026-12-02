@@ -42,8 +42,9 @@
 
   # File sharing without guest access (only logins, over the LAN or Tailscale),
   # and Internet Sharing off: it only ever shared Ethernet to a USB adapter for
-  # setting up x2400, and it runs a DNS server on every interface. nix-darwin
-  # has no options for either, so set them here and only when they drift.
+  # setting up x2400, and when that adapter is plugged in it hands out DHCP
+  # and DNS on it and NATs to the LAN. nix-darwin has no options for either,
+  # so set them here and only when they drift.
   system.activationScripts.postActivation.text = ''
     if [ "$(/usr/bin/defaults read /Library/Preferences/SystemConfiguration/com.apple.smb.server AllowGuestAccess 2>/dev/null)" != 0 ]; then
       echo "Disabling SMB guest access..."
