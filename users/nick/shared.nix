@@ -69,8 +69,11 @@ in
     # Creates age encrypted file from ssh key
     pkgs.ssh-to-age
     pkgs.tree-sitter
-    # To watch commands
-    pkgs.viddy
+    # To watch commands. The patch keeps styles like ESC[0;32m (used by gh),
+    # see https://github.com/sachaos/viddy/pull/208; drop it once that's released.
+    (pkgs.viddy.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [ ./viddy-combined-sgr.patch ];
+    }))
   ];
 
   #---------------------------------------------------------------------
