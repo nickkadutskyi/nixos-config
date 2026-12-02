@@ -116,6 +116,9 @@ in
     gd = "git diff";
     gl = "git log --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(r) %C(bold blue)<%an>%Creset' --abbrev-commit --date=relative";
     gs = "git status";
+    # Watches GitHub Actions runs. gh styles its table only on a terminal, so
+    # force it with the real width, minus 1 for viddy's scrollbar.
+    ghrw = "viddy -t -n 5 -b 'w=$(stty size </dev/tty 2>/dev/null | cut -d\" \" -f2); GH_FORCE_TTY=$((\${w:-120} - 1)) gh run list'";
     # IPs
     ip4 = "curl -4 icanhazip.com -s";
     ip6 = "curl -6 icanhazip.com -s";
