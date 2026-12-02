@@ -26,6 +26,11 @@
       "tavily/api_key" = {
         owner = user;
       };
+      # API token for Windmill at windmill.kdtsk.com, for scripts and agents
+      # that manage it from a personal machine.
+      "windmill/api_token" = {
+        owner = user;
+      };
       # netrc with a pull-only token for the Attic cache at cache.kdtsk.com,
       # read by the root nix daemon, so it stays root-only.
       "attic/netrc" = { };
