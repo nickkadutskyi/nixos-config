@@ -41,6 +41,20 @@
     ];
   };
 
+  # Remote Login with keys only. A password would let anyone who can reach
+  # port 22 (the LAN, café Wi-Fi, the tailnet) guess the admin password that
+  # also unlocks sudo. sshd keeps the first value it reads, and this file
+  # (sshd_config.d/100-nix-darwin.conf) sorts after Apple's 100-macos.conf,
+  # which sets none of these.
+  services.openssh = {
+    enable = true;
+    extraConfig = ''
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+    '';
+  };
+
   # Pin the system registry to this configuration's locked nixpkgs input.
   environment.etc."nix/registry.json".text = builtins.toJSON {
     version = 2;

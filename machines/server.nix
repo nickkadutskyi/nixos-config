@@ -116,6 +116,8 @@
   # Enable the OpenSSH daemon.
   services.openssh.enable = true;
   services.openssh.settings.PasswordAuthentication = false;
+  # PAM already denies every password here; this stops offering the method.
+  services.openssh.settings.KbdInteractiveAuthentication = false;
   services.openssh.settings.PermitRootLogin = "no";
 
   # Open ports in the firewall.
