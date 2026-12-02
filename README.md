@@ -49,15 +49,15 @@ name as used in the flakes, e.g. `Nicks-MacBook-Air-2`.
    age keys yet. That's expected.
 4. Open **1Password**, sign in, and in Settings > Developer turn on **Use the
    SSH agent** and **Integrate with 1Password CLI**.
-5. Clone both repositories into `~/Documents` (where `switch` looks for them):
+5. Clone both repositories into `~/Developer` (where `switch` looks for them):
    ```sh
-   cd ~/Documents
+   mkdir -p ~/Developer && cd ~/Developer
    jj git clone --colocate git@github.com:nickkadutskyi/nixos-config.git
    jj git clone --colocate git@github.com:nickkadutskyi/nixos-config-private.git
    ```
 6. Install the age keys (personal and machine) from 1Password:
    ```sh
-   ~/Documents/nixos-config/init-age.sh
+   ~/Developer/nixos-config/init-age.sh
    ```
    If the vault `<Hostname>` or its SSH key is missing, it says what to create,
    installs the personal key anyway, and you run it again afterwards.
@@ -72,7 +72,7 @@ name as used in the flakes, e.g. `Nicks-MacBook-Air-2`.
    sudo nixos-rebuild switch --flake github:nickkadutskyi/nixos-config#<Hostname>
    ```
 3. Steps 4 to 7 as on macOS. On NixOS the checkouts can also live in
-   `~/.config` instead of `~/Documents`.
+   `~/.config` instead of `~/Developer`.
 
 ## A machine without 1Password (e.g. a server)
 
