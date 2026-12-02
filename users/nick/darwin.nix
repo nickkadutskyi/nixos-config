@@ -145,129 +145,91 @@ in
       # Persistent Dock items on the left (using for frequently used apps)
       "persistent-apps" = [
         {
-          GUID = 3016036810;
-          "tile-data" = {
-            "bundle-identifier" = "com.apple.iCal";
-            "dock-extra" = 1;
-            "file-data" = {
-              "_CFURLString" = "file:///System/Applications/Calendar.app/";
-              "_CFURLStringType" = 15;
-            };
-            "file-label" = "Calendar";
-            "file-mod-date" = 3807236824;
-            "file-type" = 41;
-            "is-beta" = 0;
-            "parent-mod-date" = 3807236824;
+          "tile-data"."file-data" = {
+            "_CFURLString" = "file:///System/Applications/Calendar.app/";
+            "_CFURLStringType" = 15;
           };
           "tile-type" = "file-tile";
         }
         {
-          GUID = 2502778024;
-          "tile-data" = {
-            "bundle-identifier" = "com.apple.mail";
-            "dock-extra" = 0;
-            "file-data" = {
-              "_CFURLString" = "file:///System/Applications/Mail.app/";
-              "_CFURLStringType" = 15;
-            };
-            "file-label" = "Mail";
-            "file-mod-date" = 3808414457;
-            "file-type" = 41;
-            "is-beta" = 0;
-            "parent-mod-date" = 3808414457;
+          "tile-data"."file-data" = {
+            "_CFURLString" = "file:///System/Applications/Mail.app/";
+            "_CFURLStringType" = 15;
           };
           "tile-type" = "file-tile";
         }
         {
-          GUID = 714452850;
-          "tile-data" = {
-            "bundle-identifier" = "ru.keepcoder.Telegram";
-            "dock-extra" = 0;
-            "file-data" = {
-              "_CFURLString" = "file:///Applications/Telegram.app/";
-              "_CFURLStringType" = 15;
-            };
-            "file-label" = "Telegram";
-            "file-mod-date" = 114026600348085;
-            "file-type" = 41;
-            "is-beta" = 0;
-            "parent-mod-date" = 136841467249233;
+          "tile-data"."file-data" = {
+            "_CFURLString" = "file:///Applications/Telegram.app/";
+            "_CFURLStringType" = 15;
           };
           "tile-type" = "file-tile";
         }
         {
-          GUID = 4012255982;
-          "tile-data" = {
-            "bundle-identifier" = "com.mitchellh.ghostty";
-            "dock-extra" = 0;
-            "file-data" = {
-              "_CFURLString" = "file:///Applications/Ghostty.app/";
-              "_CFURLStringType" = 15;
-            };
-            "file-label" = "Ghostty";
-            "file-mod-date" = 234079536063012;
-            "file-type" = 1;
-            "is-beta" = 0;
-            "parent-mod-date" = 249760461660710;
+          "tile-data"."file-data" = {
+            "_CFURLString" = "file:///System/Applications/Messages.app/";
+            "_CFURLStringType" = 15;
+          };
+          "tile-type" = "file-tile";
+        }
+        {
+          "tile-data"."file-data" = {
+            "_CFURLString" = "file:///System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app/";
+            "_CFURLStringType" = 15;
+          };
+          "tile-type" = "file-tile";
+        }
+        {
+          "tile-data"."file-data" = {
+            "_CFURLString" = "file:///Applications/Google%20Chrome.app/";
+            "_CFURLStringType" = 15;
+          };
+          "tile-type" = "file-tile";
+        }
+        {
+          "tile-data"."file-data" = {
+            "_CFURLString" = "file:///Applications/Rex.app/";
+            "_CFURLStringType" = 15;
           };
           "tile-type" = "file-tile";
         }
       ];
       # Persistent Dock items on the right (using for quick access folders)
+      # arrangement: 1 name, 2 date added, 3 date modified, 4 date created, 5 kind
+      # displayas: 0 stack, 1 folder; showas: 0 automatic, 1 fan, 2 grid, 3 list
       "persistent-others" = [
         {
-          GUID = 354663588;
           "tile-data" = {
-            arrangement = 2;
-            displayas = 0;
             "file-data" = {
-              "_CFURLString" = "file:///Users/nick/Library/Mobile Documents/com~apple~CloudDocs/Desk/";
+              "_CFURLString" = "file:///Users/nick/Desktop/";
               "_CFURLStringType" = 15;
             };
-            "file-label" = "Desk";
-            "file-mod-date" = 3807722698;
-            "file-type" = 2;
-            "is-beta" = 0;
-            "parent-mod-date" = 261124935269833;
-            preferreditemsize = "-1";
+            arrangement = 1;
+            displayas = 0;
             showas = 0;
           };
           "tile-type" = "directory-tile";
         }
         {
-          GUID = 2502778041;
           "tile-data" = {
-            arrangement = 2;
-            displayas = 0;
             "file-data" = {
               "_CFURLString" = "file:///Users/nick/Downloads/";
               "_CFURLStringType" = 15;
             };
-            "file-label" = "Downloads";
-            "file-mod-date" = 176612863732546;
-            "file-type" = 2;
-            "is-beta" = 0;
-            "parent-mod-date" = 261124935269833;
-            preferreditemsize = "-1";
+            arrangement = 2;
+            displayas = 0;
             showas = 1;
           };
           "tile-type" = "directory-tile";
         }
         {
-          GUID = 3715713667;
           "tile-data" = {
-            arrangement = 4;
-            displayas = 0;
             "file-data" = {
               "_CFURLString" = "file:///Users/nick/Library/Mobile%20Documents/com~apple~CloudDocs/Screenshots/";
               "_CFURLStringType" = 15;
             };
-            "file-label" = "Screenshots";
-            "file-mod-date" = 3808512343;
-            "file-type" = 2;
-            "is-beta" = 0;
-            "parent-mod-date" = 246848453805355;
-            preferreditemsize = "-1";
+            arrangement = 4;
+            displayas = 0;
             showas = 1;
           };
           "tile-type" = "directory-tile";
