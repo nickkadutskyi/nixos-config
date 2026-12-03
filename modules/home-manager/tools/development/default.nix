@@ -80,11 +80,10 @@ in
     # Packages
     #---------------------------------------------------------------------
     home.packages = [
-      pkgs.jujutsu # Alternative VCS
-      pkgs.watchman # Needed for Jujutsu register-snapshot-trigger
-      pkgs.nodejs # Node is required for Copilot.vim
-      pkgs.copilot-language-server
       pkgs.gh
+      pkgs.jujutsu # Alternative VCS
+      pkgs.nodejs # TODO: check if need this
+      pkgs.watchman # Needed for Jujutsu register-snapshot-trigger
 
       pkgs.aws_cd_deployments
       pkgs.aws_ec2_instances
