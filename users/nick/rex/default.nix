@@ -30,7 +30,7 @@ in
   programs.zsh.initContent = lib.mkOrder 2000 rexBinDirInit;
   programs.bash.initExtra = lib.mkOrder 2000 rexBinDirInit;
 
-  # Rex 0.1.0 (2083) keeps appearance in UserDefaults, not init.lua.
+  # Rex 1.0.1 (2276) keeps appearance in UserDefaults, not init.lua.
   # These are app-private keys; recheck them when upgrading Rex. Only values
   # that differ from Rex's built-in defaults are listed.
   targets.darwin.defaults."com.superlogical.rex" = {
@@ -42,8 +42,6 @@ in
 
     "Workspace.animationStyle" = "natural";
     "Workspace.interfaceStyle" = "blendTheme";
-    "Workspace.toolbarBehavior" = "alwaysShow";
-    "Workspace.usesPaneGlass" = true;
     "Workspace.tintsPanesWithProgramBackground" = false;
     "Workspace.showsActivePaneBorder" = true;
     "Workspace.activePaneBorderOpacity" = 0.39965533088235294;
@@ -65,24 +63,20 @@ in
     "Workspace.terminalImproveTextContrast" = false;
     "Workspace.terminalCursorStyle" = "bar";
     "Workspace.terminalOptionKeyBehavior" = "leftActsAsAlt";
-    "Workspace.terminalPaddingX" = 7.0;
-    "Workspace.terminalPaddingY" = 7.0;
+    # Each machine sets its own terminalPaddingX and terminalPaddingY.
+    "Workspace.terminalPaddingColor" = "background";
     # Ghostty uses the standard extended palette, not Rex's generated one.
     "Workspace.lightUsesExtendedThemePalette" = false;
     "Workspace.darkUsesExtendedThemePalette" = false;
 
     "Workspace.sshAgentChoice" = "1password";
+    "rex.agents.names-sessions" = true;
 
     # rex-ssh-agent's forwarder finds this machine's app by it.
     "rex.client.label" = config.services.rex-ssh-agent.label;
+    "rex.client.remoteControl" = true;
     "rex.server.web-client-origin-patterns" = [ "https://rex.superlogical.com" ];
     # Each machine sets its own rex.server.tailnet-hostname.
     "rex.server.tailnet-enabled" = true;
-    # Defaults for these could not be confirmed; keep the chosen values.
-    "rex.client.remoteControl" = true;
-    "RexAppUpdateAutomation" = "install";
-    "rex.server.tailnet-allow-tailnet-members" = false;
-    "rex.agents.names-sessions" = true;
-    "Workspace.tabIconTintMode" = "off";
   };
 }
