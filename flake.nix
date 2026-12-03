@@ -8,7 +8,7 @@
     # Primary nixpkgs source for the system
     nixpkgs.url = "github:NixOs/nixpkgs/nixpkgs-unstable";
     # Stable nixpkgs source for the system
-    nixpkgs-stable.url = "github:NixOs/nixpkgs/nixos-26.05";
+    nixpkgs-stable.url = "github:NixOs/nixpkgs/nixos-26.11";
     # # Master nixpkgs source for the system to use for
     # nixpkgs-master.url = "github:NixOs/nixpkgs/master";
 
