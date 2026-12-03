@@ -44,7 +44,6 @@ in
     "Workspace.interfaceStyle" = "blendTheme";
     "Workspace.tintsPanesWithProgramBackground" = false;
     "Workspace.showsActivePaneBorder" = true;
-    "Workspace.activePaneBorderOpacity" = 0.39965533088235294;
     "Workspace.hiddenPaneButtons" = [
       "splitDown"
       "splitRight"
