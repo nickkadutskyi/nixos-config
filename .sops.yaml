@@ -10,6 +10,10 @@ keys:
   - &Nicks-MacBook-Air-1 age1vqa08cdnpmf7fv9v5qplerhhhjd6q4dz6shkpsm6k9jk9vgc55wqsxxxd5
   - &Nicks-Mac-mini-0 age1ezk409k4wdtw8p88zqlsjq8wyst5vwt8u9taxkcrn5qy0jzw3ulqedn0ks
   - &Server-ThinkPad-x240-0 age1hy4qq0gpr59tmsvluxjqssj8z98an6ma2rvehncvksan79pzlc7sy5635j
+  # x2400's SSH host key (/etc/ssh/ssh_host_ed25519_key), which sops-nix there
+  # decrypts with, so no age key file sits on the machine. The 1Password key
+  # above stays a recipient for editing.
+  - &Server-ThinkPad-x240-0-host age16a785x82m866v066z4m9lu8zcw3pr2a6mpdtv3v63sfg8gh0egasvxjn89
 creation_rules:
   # Shared by the personal machines (macOS and NixOS), see machines/personal.nix.
   # Only the personal key: every personal machine has it (init-age.sh).
@@ -22,6 +26,7 @@ creation_rules:
     key_groups:
       - age:
           - *Server-ThinkPad-x240-0
+          - *Server-ThinkPad-x240-0-host
   # Secrets for a single machine go in secrets/<hostname>/ with a rule like:
   # - path_regex: secrets/Nicks-Mac-mini-0/[^/]+\.(yaml|json|env|ini|sops)$
   #   key_groups:
