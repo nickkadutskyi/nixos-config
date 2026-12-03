@@ -121,5 +121,14 @@
         useDHCP = true;
       };
     };
+    # The home router's RAs carry a Route Information Option for the LAN /64
+    # next to its on-link prefix. dhcpcd prefers the RIO, routes the LAN via
+    # the router, and the router drops the replies to LAN peers (IPv6 SSH
+    # from the Macs hangs until it falls back to IPv4). Ignore the RIO so the
+    # prefix stays on-link, as the kernel would do on its own.
+    # https://github.com/NetworkConfiguration/dhcpcd/issues/506
+    dhcpcd.extraConfig = ''
+      nooption nd_route_information
+    '';
   };
 }
