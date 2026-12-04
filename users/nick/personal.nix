@@ -52,7 +52,10 @@ in
   #---------------------------------------------------------------------
   # Hosts come from conf.d, which nixos-config-private fills (it holds IPs,
   # ports and client servers). Keys live in 1Password; IdentityFile lists the
-  # public halves so ssh offers only those, through 1Password's agent.
+  # public halves, and IdentitiesOnly makes ssh offer only those, so a client's
+  # key goes only to that client's servers (conf.d names it as
+  # ~/.ssh/pub/<key>.pub) and every other host sees just the machine keys.
+  home.file.".ssh/pub".source = ./ssh;
   programs.ssh = {
     includes = [ "conf.d/*" ];
     settings = {
@@ -62,20 +65,17 @@ in
       # same, with the private keys on disk.
       "no1p" = lib.hm.dag.entryBefore [ "all" ] {
         header = "Match host * exec \"[ ! -z \\\"\$NO1P\\\" -o ! -z \\\"\$SSH_CONNECTION\\\" ]\"";
-        IdentityFile = [
-          "${homeDir}/.ssh/${machine}"
-          "${homeDir}/.ssh/EPDS"
-          "${homeDir}/.ssh/CUTN"
-        ];
+        IdentityFile = [ "${homeDir}/.ssh/${machine}" ];
         IdentityAgent = "SSH_AUTH_SOCK";
       };
       "all" = lib.hm.dag.entryAfter [ "rex-forwarded-agent" ] {
         header = "Host *";
-        IdentityFile = [
-          "${./ssh + "/${machine}.pub"}"
-          "${./ssh/EPDS.pub}"
-          "${./ssh/CUTN.pub}"
-        ];
+        IdentitiesOnly = true;
+        # This machine's key, then the others': a forwarded agent holds the key
+        # of the machine it comes from, and ssh skips keys the agent lacks.
+        IdentityFile = map (m: "${homeDir}/.ssh/pub/${m}.pub") (
+          [ machine ] ++ lib.remove machine (lib.attrNames rexLabels)
+        );
         IdentityAgent =
           if isDarwin then
             "${homeDir}/Library/Group\\ Containers/2BUA8C4S2C.com.1password/t/agent.sock"
