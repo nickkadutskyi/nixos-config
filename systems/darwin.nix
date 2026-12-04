@@ -129,20 +129,6 @@
     };
     # With mutableTaps disabled, taps can no longer be added imperatively with `brew tap`.
     mutableTaps = false;
-    trust = {
-      formulae = [ ];
-      casks = [ ];
-      commands = [ ];
-      taps = [
-        "homebrew/homebrew-core"
-        "homebrew/homebrew-cask"
-        "nickkadutskyi/homebrew-cask"
-        "dunglas/homebrew-frankenphp"
-        "shivammathur/homebrew-php"
-        "shivammathur/homebrew-extensions"
-        "ampcode/homebrew-tap"
-      ];
-    };
   };
 
   homebrew = {
@@ -224,7 +210,12 @@
         "--force"
       ];
     };
-    taps = builtins.attrNames config.nix-homebrew.taps;
+    # `brew bundle` cleanup resets Homebrew's trust store to what the Brewfile
+    # declares, so the taps must be trusted here, not only in nix-homebrew.
+    taps = map (name: {
+      inherit name;
+      trusted = true;
+    }) (builtins.attrNames config.nix-homebrew.taps);
   };
 
   environment.customIcons = {
