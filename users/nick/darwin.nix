@@ -75,6 +75,21 @@ in
     fi
   '';
 
+  # Activation runs brew without XDG_CONFIG_HOME, so its tap trust lands in
+  # ~/.homebrew/trust.json, while the shell reads $XDG_CONFIG_HOME/homebrew.
+  # Link them directly: brew won't write through a symlink into /nix/store.
+  home.activation.homebrewTrust = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    trustDst="${config.xdg.configHome}/homebrew/trust.json"
+    trustSrc="${homeDir}/.homebrew/trust.json"
+    if [ "$(readlink "$trustDst")" != "$trustSrc" ]; then
+      run mkdir -p -m 700 "$(dirname "$trustDst")"
+      if [ -f "$trustDst" ] && [ ! -L "$trustDst" ]; then
+        run mv "$trustDst" "$trustDst.hm-bak"
+      fi
+      run ln -sfn "$trustSrc" "$trustDst"
+    fi
+  '';
+
   xdg.configFile = {
     "flashspace/profiles.json".source = config.lib.file.mkOutOfStoreSymlink (cfgSync + "/flashspace/profiles.json");
     "flashspace/settings.json".source = config.lib.file.mkOutOfStoreSymlink (cfgSync + "/flashspace/settings.json");
