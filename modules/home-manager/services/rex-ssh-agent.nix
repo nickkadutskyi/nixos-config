@@ -31,13 +31,16 @@ let
       label=${lib.escapeShellArg cfg.label}
       agent=${lib.escapeShellArg cfg.forward.agent}
       hosts=(${lib.escapeShellArgs cfg.forward.to})
+      # rex forward labels its client with this machine's host name.
+      self=$(uname -n)
+      self=''${self%%.*}
 
       rex() { ${lib.escapeShellArg cfg.forward.rex} --autostart=false "$@"; }
       # Reaching a host can take over 3s, and one that is asleep takes the
       # whole timeout; each host is watched on its own so neither holds up the
       # others.
       poll() { rex --timeout 10s "$@"; }
-      declare -A owned=() forwarder=()
+      declare -A owned=() forwarder=() carried=()
 
       check() {
         me=$(poll "''${server[@]}" client ls --json | jq -c --arg label "$label" \
@@ -51,17 +54,46 @@ let
           now=$(jq --argjson me "$me" \
             'any(.blocks[]; .creator_name == "com.superlogical.terminal" and (.owner | IN($me[])))' <<<"$blocks")
 
+          agentForwards=$(jq -c --argjson blocks "$blocks" --arg session "$session" '
+            [$blocks.blocks[] | select(.label // "" | startswith("fwd -R ssh-agent:")) | .block_id] as $agents
+            | [.forwards[] | select(.session_id == $session and (.block_id | IN($agents[])))]' <<<"$forwards")
+
           pid=''${forwarder[$key]:-}
-          if [ "$now" = true ] && ! { [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; }; then
-            up=$(jq -n --argjson blocks "$blocks" --argjson forwards "$forwards" --arg session "$session" '
-              [$blocks.blocks[] | select(.label // "" | startswith("fwd -R ssh-agent:")) | .block_id] as $agents
-              | any($forwards.forwards[]; .session_id == $session and .state == "active" and (.block_id | IN($agents[])))')
+          if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+            # Another machine's forward replaces this one's, but this one's rex
+            # forward ssh-agent can keep running without carrying anything
+            # (seen after this Mac slept and another machine took the session
+            # while its forward was away). Stop it, so the checks below can
+            # take the session back as if it had died. Only once this one has
+            # been seen up: a new forward can take longer than a check to
+            # replace the one before it.
+            # true when this machine's forward is the active one, false when
+            # another machine's is, null when none is.
+            active=$(jq --arg self "$self" \
+              'map(select(.state == "active") | .client_label == $self) | first' <<<"$agentForwards")
+            if [ "$active" = true ]; then
+              carried[$key]=true
+            elif [ "$active" = false ] && [ "''${carried[$key]:-false}" = true ]; then
+              echo "stopping replaced forward to $session on $host"
+              kill "$pid" 2>/dev/null || true
+              pid=
+            fi
+          else
+            pid=
+          fi
+
+          if [ "$now" = true ] && [ -z "$pid" ]; then
+            up=$(jq 'any(.[]; .state == "active")' <<<"$agentForwards")
             others=$(jq --argjson me "$me" \
               'any(.blocks[]; .creator_name == "com.superlogical.terminal" and .owner != null and (.owner | IN($me[]) | not))' <<<"$blocks")
             if [ "''${owned[$key]:-false}" = false ] || [ "$up" = false ] || [ "$others" = false ]; then
               echo "forwarding $agent to $session on $host"
-              rex "''${server[@]}" forward ssh-agent --session "$session" --agent "$agent" &
+              # Run rex itself, not the function, so $! is rex's pid and the
+              # kill above reaches it rather than a subshell around it.
+              ${lib.escapeShellArg cfg.forward.rex} --autostart=false "''${server[@]}" \
+                forward ssh-agent --session "$session" --agent "$agent" &
               forwarder[$key]=$!
+              carried[$key]=false
             fi
           fi
           owned[$key]=$now
