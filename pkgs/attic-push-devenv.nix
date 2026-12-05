@@ -1,7 +1,7 @@
 { pkgs, ... }:
 # Builds the devenv shell of the project in the current directory and pushes
-# its whole closure to the Attic cache, including paths built before
-# `attic watch-store` was running. Expects the devenv flake at ./flake.nix or
+# its whole closure to the Attic cache, including paths built before the
+# post-build hook ran. Expects the devenv flake at ./flake.nix or
 # ./nix/flake.nix, entered with `use flake ... --impure` like the .envrc files.
 # Uses `nix` from PATH and the attic login in ~/.config/attic.
 pkgs.writeShellApplication {

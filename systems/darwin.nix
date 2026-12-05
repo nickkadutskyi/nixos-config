@@ -9,6 +9,59 @@
   inputs,
   ...
 }:
+let
+  # Store paths built on this Mac wait here until attic-push-queue uploads
+  # them. It's on the data volume, not /nix, so launchd still sees changes when
+  # /nix/.fseventsd/ignore hides /nix from FSEvents.
+  atticQueue = "/var/lib/attic-queue";
+
+  # Nix's post-build-hook, run by the daemon as root after every local build,
+  # with the built paths in $OUT_PATHS. It only queues them: Nix waits for the
+  # hook, and a failing hook stops further builds, so no network and always
+  # exit 0. Each build becomes one file, written to tmp/ and moved into new/ so
+  # the agent never reads a partial file.
+  atticQueueHook = pkgs.writeShellScript "attic-queue-hook" ''
+    [ -n "''${OUT_PATHS:-}" ] || exit 0
+    if f=$(/usr/bin/mktemp ${atticQueue}/tmp/build.XXXXXX); then
+      printf '%s\n' $OUT_PATHS > "$f" &&
+        /bin/chmod 644 "$f" &&
+        /bin/mv "$f" ${atticQueue}/new/ ||
+        /bin/rm -f "$f"
+    fi
+    exit 0
+  '';
+
+  # Pushes the queued paths and their closures, then deletes the queue files
+  # it read. Paths garbage collected since are skipped. When the push fails
+  # (offline, for example), the files stay and launchd runs it again.
+  atticPushQueue = pkgs.writeShellApplication {
+    name = "attic-push-queue";
+    runtimeInputs = [
+      pkgs.attic-client
+      pkgs.coreutils
+      pkgs.gnugrep
+    ];
+    text = ''
+      shopt -s nullglob
+      files=(${atticQueue}/new/*)
+      [ ''${#files[@]} -gt 0 ] || exit 0
+
+      queued=$(cat "''${files[@]}" | sort -u)
+      # shellcheck disable=SC2086
+      invalid=$(nix-store --check-validity --print-invalid $queued)
+      paths=$queued
+      if [ -n "$invalid" ]; then
+        paths=$(grep -vxF -e "$invalid" <<< "$queued" || true)
+      fi
+
+      echo "== $(date) ''${#files[@]} builds, $(grep -c . <<< "$paths" || true) paths"
+      if [ -n "$paths" ]; then
+        attic push nick-main --stdin <<< "$paths"
+      fi
+      rm -f "''${files[@]}"
+    '';
+  };
+in
 {
   imports = [
     ./shared.nix
@@ -32,6 +85,12 @@
         "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
         "nick-main:KJl06cjrR1bMsPGdP58LxjQNe+CHHibEt5ik/qxF3m0="
       ];
+      # Queues every path built on this Mac for attic-push-queue (below), so
+      # whatever one Mac builds the other can fetch. Replaces `attic
+      # watch-store`, which finds new paths with FSEvents on /nix/store and goes
+      # silent under /nix/.fseventsd/ignore. Downloaded paths aren't pushed:
+      # the other Mac gets them from the same caches.
+      post-build-hook = "${atticQueueHook}";
     };
     # Determinate owns netrc-file, so add the cache's token to the netrc it
     # builds. The daemon reads it, so root (activation via `switch`) authenticates too,
@@ -39,6 +98,28 @@
     determinateNixd.authentication.additionalNetrcSources = [
       config.sops.secrets."attic/netrc".path
     ];
+  };
+
+  # Owned by nick so attic-push-queue can delete the files root's hook writes.
+  system.activationScripts.postActivation.text = ''
+    /usr/bin/install -d -o ${user} -g staff -m 0755 \
+      ${atticQueue} ${atticQueue}/tmp ${atticQueue}/new
+  '';
+
+  # launchd starts it whenever new/ isn't empty, at most every 30 seconds, so
+  # builds are pushed in batches and a failed push is retried. Uses the attic
+  # login in ~/.config/attic.
+  home-manager.users.${user}.launchd.agents.attic-push-queue = {
+    enable = true;
+    config = {
+      ProgramArguments = [ "${atticPushQueue}/bin/attic-push-queue" ];
+      EnvironmentVariables.PATH = "/nix/var/nix/profiles/default/bin:/usr/bin:/bin";
+      QueueDirectories = [ "${atticQueue}/new" ];
+      ThrottleInterval = 30;
+      ProcessType = "Background";
+      StandardOutPath = "/Users/${user}/Library/Logs/attic-push-queue.log";
+      StandardErrorPath = "/Users/${user}/Library/Logs/attic-push-queue.log";
+    };
   };
 
   # Remote Login with keys only. A password would let anyone who can reach

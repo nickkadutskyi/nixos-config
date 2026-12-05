@@ -1,7 +1,7 @@
 { pkgs, ... }:
 # Pushes every valid path in this machine's Nix store to the Attic cache, for
-# paths that `attic watch-store` never saw, such as ones built before it ran
-# or after the cache was cleared. Paths already cached or signed by
+# paths the post-build hook never queued, such as downloaded ones, ones built
+# before it ran, or after the cache was cleared. Paths already cached or signed by
 # cache.nixos.org are skipped. Logs to $XDG_STATE_HOME/attic-backfill.log.
 # Uses `nix` from PATH and the attic login in ~/.config/attic.
 pkgs.writeShellApplication {
