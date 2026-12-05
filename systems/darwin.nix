@@ -89,8 +89,11 @@ in
       # whatever one Mac builds the other can fetch. Replaces `attic
       # watch-store`, which finds new paths with FSEvents on /nix/store and goes
       # silent under /nix/.fseventsd/ignore. Downloaded paths aren't pushed:
-      # the other Mac gets them from the same caches.
-      post-build-hook = "${atticQueueHook}";
+      # the other Mac gets them from the same caches. The daemon reads this
+      # only when it starts, so it runs the hook through the /etc link below,
+      # which always points at the current script; a store path would go stale
+      # when the script changes and break builds once it's garbage collected.
+      post-build-hook = "/etc/nix/attic-queue-hook";
     };
     # Determinate owns netrc-file, so add the cache's token to the netrc it
     # builds. The daemon reads it, so root (activation via `switch`) authenticates too,
@@ -99,6 +102,8 @@ in
       config.sops.secrets."attic/netrc".path
     ];
   };
+
+  environment.etc."nix/attic-queue-hook".source = atticQueueHook;
 
   # Owned by nick so attic-push-queue can delete the files root's hook writes.
   system.activationScripts.postActivation.text = ''
