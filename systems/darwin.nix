@@ -105,10 +105,23 @@ in
 
   environment.etc."nix/attic-queue-hook".source = atticQueueHook;
 
-  # Owned by nick so attic-push-queue can delete the files root's hook writes.
   system.activationScripts.postActivation.text = ''
+    # Owned by nick so attic-push-queue can delete the files root's hook writes.
     /usr/bin/install -d -o ${user} -g staff -m 0755 \
       ${atticQueue} ${atticQueue}/tmp ${atticQueue}/new
+
+    # Stops fseventsd sending events for the /nix volume. Once Finder has
+    # followed a symlink into /nix/store (a `result` link, say), it re-lists the
+    # whole store on every event, at 100% CPU, even after the window closes.
+    # The marker is undocumented and fseventsd ignores it when no_log is also
+    # there; it's read when the volume mounts, so it applies after a reboot.
+    # See https://sandydoo.me/writing/2026-12-finder-on-macos-is-slowing-down-your-nix-builds/
+    /bin/mkdir -p /nix/.fseventsd
+    /bin/rm -f /nix/.fseventsd/no_log
+    if [ ! -e /nix/.fseventsd/ignore ]; then
+      /usr/bin/touch /nix/.fseventsd/ignore
+      echo "Added /nix/.fseventsd/ignore; reboot to stop FSEvents on /nix"
+    fi
   '';
 
   # launchd starts it whenever new/ isn't empty, at most every 30 seconds, so
