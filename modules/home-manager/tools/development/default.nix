@@ -119,20 +119,6 @@ in
       };
       "opencode/opencode.json".source = ./opencode/opencode.json;
     };
-    home.file = {
-      ".aws/config".text = # confini
-        ''
-          [default]
-          region = us-west-2
-          [profile epicure-nimbi-staging]
-          region = us-west-2
-          [profile epicure-nimbi-prod]
-          region = us-west-2
-          [profile kadu-main]
-          region = us-west-2
-          '';
-    };
-
     #---------------------------------------------------------------------
     # Packages
     #---------------------------------------------------------------------
