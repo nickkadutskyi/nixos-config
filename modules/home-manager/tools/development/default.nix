@@ -10,6 +10,63 @@ let
 
   select-project = (import ./select-project.nix { inherit pkgs config; });
   cfg = config.tools.development;
+
+  # Turns commit signing off or back on for the current repo only, in git's
+  # local config and jj's repo config, e.g. for local-only repos where
+  # 1Password prompts are just noise. `on` removes the overrides so the
+  # global settings apply again. jj runs with --ignore-working-copy so that
+  # a snapshot doesn't sign (and prompt) while signing is being turned off.
+  repo-signing = pkgs.writeShellApplication {
+    name = "repo-signing";
+    runtimeInputs = [
+      pkgs.git
+      pkgs.jujutsu
+    ];
+    text = ''
+      jj() { command jj --ignore-working-copy "$@"; }
+      is_git=false
+      is_jj=false
+      git rev-parse --git-dir >/dev/null 2>&1 && is_git=true
+      jj root >/dev/null 2>&1 && is_jj=true
+      if ! $is_git && ! $is_jj; then
+        echo "repo-signing: not in a git or jj repo" >&2
+        exit 1
+      fi
+
+      case "''${1:-status}" in
+        off)
+          if $is_git; then
+            git config --local commit.gpgSign false
+            git config --local tag.gpgSign false
+          fi
+          if $is_jj; then
+            jj config set --repo signing.behavior drop
+          fi
+          ;;
+        on)
+          if $is_git; then
+            git config --local --unset commit.gpgSign || true
+            git config --local --unset tag.gpgSign || true
+          fi
+          if $is_jj; then
+            jj config unset --repo signing.behavior 2>/dev/null || true
+          fi
+          ;;
+        status) ;;
+        *)
+          echo "usage: repo-signing [off|on|status]" >&2
+          exit 2
+          ;;
+      esac
+
+      if $is_git; then
+        echo "git: commit.gpgSign=$(git config --get commit.gpgSign || echo false)"
+      fi
+      if $is_jj; then
+        echo "jj:  signing.behavior=$(jj config get signing.behavior 2>/dev/null || echo unset)"
+      fi
+    '';
+  };
 in
 {
   options.tools.development = {
@@ -88,6 +145,7 @@ in
       pkgs.aws_cd_deployments
       pkgs.aws_ec2_instances
       pkgs.attic-push-devenv
+      repo-signing
     ];
 
     #---------------------------------------------------------------------
