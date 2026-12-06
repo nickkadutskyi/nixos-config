@@ -15,11 +15,16 @@
 
   nix = {
     package = pkgs.nixVersions.latest;
+    # No keep-outputs/keep-derivations: builds happen on mba1, so garbage
+    # collection may drop build-time dependencies here.
     extraOptions = ''
       experimental-features = nix-command flakes
-      keep-outputs = true
-      keep-derivations = true
     '';
+    # Weekly, hard-link identical files in the store so each is stored once.
+    optimise = {
+      automatic = true;
+      dates = [ "weekly" ];
+    };
 
     # public binary cache that I use for all my derivations. You can keep
     # this, use your own, or toss it. Its typically safe to use a binary cache
