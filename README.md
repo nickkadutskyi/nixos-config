@@ -82,7 +82,7 @@ run it on, where 1Password approves.
 ## x2400 (server)
 
 x2400 decrypts its secrets with its SSH host key, which, with its initrd's host
-key, is kept in its 1Password vault (`SSH host key`, `initrd SSH host key`). A
+key, is kept in its 1Password vault (`x2400-host`, `x2400-initrd-host`). A
 reinstall puts both back, so its secrets, pinned host keys and Rex hosts keep
 working. The [Makefile](Makefile) drives it from a personal machine with
 nixos-config-private next to this checkout. It needs GNU Make 3.82 or later,
