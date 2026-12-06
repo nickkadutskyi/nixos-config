@@ -148,7 +148,7 @@ in
   # they held; Determinate advises against running a second collector. launchd
   # runs a missed interval when the Mac wakes.
   launchd.daemons.prune-system-generations = {
-    path = [ "/nix/var/nix/profiles/default" ];
+    path = [ "/nix/var/nix/profiles/default/bin" ];
     script = "${pkgs.prune-generations}/bin/prune-generations /nix/var/nix/profiles/system 7 5";
     serviceConfig = {
       StartCalendarInterval = [
