@@ -61,6 +61,59 @@ let
       rm -f "''${files[@]}"
     '';
   };
+
+  # Hard-links identical files in the store (the first run freed 12 of 37 GiB
+  # on mba0). It's minutes of heavy disk work, so it runs only on AC power,
+  # when nobody has touched the keyboard or mouse for 15 minutes, and between
+  # 01:00 and 06:00, at most once every 7 days. A laptop that sleeps through
+  # the night runs it in the daytime instead once it's 10 days overdue, still
+  # only on AC and idle. It stops as soon as that no longer holds; the next
+  # run skips the files already linked.
+  optimiseStore = pkgs.writeShellApplication {
+    name = "optimise-store";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.gawk
+      pkgs.gnugrep
+    ];
+    text = ''
+      stamp=/var/db/optimise-store.last
+      last=$(stat -c %Y "$stamp" 2>/dev/null || echo 0)
+      age=$(( ($(date +%s) - last) / 86400 ))
+      [ "$age" -ge 7 ] || exit 0
+
+      # Prints why it shouldn't run now, or nothing.
+      blocker() {
+        /usr/bin/pmset -g batt | grep -q "'AC Power'" || { echo "on battery"; return; }
+        idle=$(/usr/sbin/ioreg -c IOHIDSystem | awk '/HIDIdleTime/ { print int($NF / 1e9); exit }')
+        [ "$idle" -ge 900 ] || { echo "in use"; return; }
+        hour=$(date +%-H)
+        if { [ "$hour" -lt 1 ] || [ "$hour" -ge 6 ]; } && [ "$age" -lt 10 ]; then
+          echo "outside the night window"
+        fi
+      }
+
+      [ -z "$(blocker)" ] || exit 0
+      echo "== $(date) optimising, last run $age days ago"
+      /nix/var/nix/profiles/default/bin/nix store optimise &
+      pid=$!
+      # Keeps the Mac from idle-sleeping (and, on AC, from system sleep) until it finishes.
+      /usr/bin/caffeinate -i -s -w "$pid" &
+      while kill -0 "$pid" 2>/dev/null; do
+        sleep 60
+        reason=$(blocker)
+        if [ -n "$reason" ]; then
+          echo "== $(date) stopping: $reason"
+          kill "$pid"
+          wait "$pid" || true
+          exit 0
+        fi
+      done
+      wait "$pid"
+      touch "$stamp"
+      echo "== $(date) done"
+    '';
+  };
 in
 {
   imports = [
@@ -161,6 +214,20 @@ in
       ProcessType = "Background";
       StandardOutPath = "/var/log/prune-system-generations.log";
       StandardErrorPath = "/var/log/prune-system-generations.log";
+    };
+  };
+
+  # Checks every 30 minutes whether optimise-store (above) may run; it exits
+  # at once unless it's due and the Mac is idle and on AC.
+  launchd.daemons.optimise-store = {
+    script = "${optimiseStore}/bin/optimise-store";
+    serviceConfig = {
+      StartInterval = 1800;
+      ProcessType = "Background";
+      LowPriorityIO = true;
+      Nice = 10;
+      StandardOutPath = "/var/log/optimise-store.log";
+      StandardErrorPath = "/var/log/optimise-store.log";
     };
   };
 
