@@ -51,7 +51,7 @@ in
   );
   # How long the previous command took (only if 2s or more), then the date and
   # time the prompt was drawn, at the right edge of the input line,
-  # e.g. took 3s Thu Nov 12 01:06:06 -0800.
+  # e.g. 󰔛 3s · Thu Nov 12 01:06:06 -0800.
   right_format = "$cmd_duration$time";
   time = {
     disabled = false;
@@ -186,7 +186,8 @@ in
     style = "bold red"; # same as username's style_root
   };
   cmd_duration = {
-    format = "[took $duration]($style) ";
+    # nf-md-timer_outline, then a dot separating it from the time after it
+    format = "[󰔛 $duration ·]($style) ";
     style = "dimmed";
   };
 }
