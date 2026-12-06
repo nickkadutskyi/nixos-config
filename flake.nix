@@ -31,13 +31,16 @@
     };
 
     brew-src = {
-      url = "github:Homebrew/brew/7.0.16";
+      url = "github:Homebrew/brew/7.0.19";
       flake = false;
     };
 
     # Manages Homebrew on macOS
     nix-homebrew = {
-      url = "github:zhaofengli-wip/nix-homebrew";
+      # Fork with the fix that embeds brew's version for Homebrew 7.0.0+.
+      # Switch back to github:zhaofengli/nix-homebrew once it's merged:
+      # https://github.com/zhaofengli/nix-homebrew/pull/206
+      url = "github:nickkadutskyi/nix-homebrew/fix-version-brew-7";
       # it doesn't have nixpkgs input so no need for follows here
       # inputs.nixpkgs.follows = "nixpkgs";
     };

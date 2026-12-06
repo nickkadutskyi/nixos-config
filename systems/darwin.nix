@@ -205,12 +205,17 @@ in
 
   nix-homebrew = {
     enable = true;
+    # nix-homebrew names brew after its own lock, so name our brew-src after
+    # ours. The version is only shown by `brew --version` and in receipts.
     package = lib.mkDefault (
+      let
+        ref = (lib.importJSON ../flake.lock).nodes.brew-src.original.ref or null;
+        version = if ref != null then ref else "main-${inputs.brew-src.shortRev}";
+      in
       inputs.brew-src
       // {
-        # when updating the flake input change this too
-        name = "brew-7.0.16";
-        version = "7.0.16";
+        name = "brew-${version}";
+        inherit version;
       }
     );
     enableRosetta = true;
