@@ -185,9 +185,10 @@ in
 
   # Enable macOS built-in Apache
   services.httpd-darwin.enable = true;
+  # Only this Mac's Caddy talks to Apache, so keep it off the LAN
   services.httpd-darwin.listen = [
-    81
-    444
+    "127.0.0.1:81"
+    "127.0.0.1:444"
   ];
 
   system.primaryUser = "nick";

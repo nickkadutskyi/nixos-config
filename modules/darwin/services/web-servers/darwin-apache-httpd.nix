@@ -677,16 +677,15 @@ in
       };
 
       listen = mkOption {
-        type = types.listOf types.port;
+        type = types.listOf (types.either types.port types.str);
         default = [
           80
           443
         ];
-        description = "List of ports to listen on.";
+        description = "Ports or address:port pairs to listen on.";
         example = [
           80
-          443
-          8080
+          "127.0.0.1:443"
         ];
       };
 
