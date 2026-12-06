@@ -73,7 +73,8 @@ in
     # Custom settings written to /etc/nix/nix.custom.conf
     customSettings = {
       eval-cores = 0;
-      extra-trusted-users = "nick";
+      # Project flakes may opt into the devenv cache without daemon trust.
+      extra-trusted-substituters = [ "https://devenv.cachix.org" ];
       extra-substituters = [
         "https://nix-community.cachix.org"
         "https://cache.numtide.com"
@@ -81,6 +82,7 @@ in
         "https://cache.kdtsk.com/nick-main"
       ];
       extra-trusted-public-keys = [
+        "devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw="
         "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
         "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
         "nick-main:KJl06cjrR1bMsPGdP58LxjQNe+CHHibEt5ik/qxF3m0="
