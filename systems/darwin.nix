@@ -279,6 +279,7 @@ in
       "openusage"
       "pandora"
       "rapidapi"
+      "rex-app@snapshot"
       "splashtop-business"
       "tailscale-app"
       "telegram"
