@@ -182,8 +182,7 @@ in
     style = "bold red"; # same as username's style_root
   };
   cmd_duration = {
-    # nf-md-timer_outline, then a dot separating it from the time after it
-    format = "[󰔛 $duration ·]($style) ";
+    format = "[󰔛 $duration]($style) ";
     style = "dimmed";
   };
 }
