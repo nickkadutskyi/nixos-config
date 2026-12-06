@@ -75,6 +75,10 @@ in
     style = "yellow";
   };
   directory = {
+    # The last 2 directories in full and the ones before them as their first
+    # letter, e.g. ~/D/n/u/nick/starship, so the path never loses the repo.
+    truncation_length = 2;
+    fish_style_pwd_dir_length = 1;
     style = "blue";
   };
   character = {
