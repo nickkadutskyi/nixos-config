@@ -332,6 +332,23 @@ in
         ;
     };
   };
+  # The config above is zsh's. Bash gets its own copy with its prompt
+  # character. Each shell points STARSHIP_CONFIG at its own file, because the
+  # variable is inherited, e.g. by zsh started from bash.
+  xdg.configFile."starship/bash.toml".source = (pkgs.formats.toml { }).generate "starship-bash.toml" (
+    import ./starship/starship.nix {
+      inherit
+        config
+        lib
+        pkgs
+        machine
+        ;
+      shell = "bash";
+    }
+  );
+  programs.bash.initExtra = ''
+    export STARSHIP_CONFIG="${config.xdg.configHome}/starship/bash.toml"
+  '';
 
   programs.zsh = {
     enable = true;
@@ -378,6 +395,7 @@ in
       # bash
       ''
         ${builtins.readFile ./zsh/zshrc}
+        export STARSHIP_CONFIG="${config.programs.starship.configPath}"
       '';
   };
 }

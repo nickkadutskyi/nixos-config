@@ -2,9 +2,25 @@
   config,
   lib,
   pkgs,
+  # The shell this config is for; it picks the prompt character.
+  shell ? "zsh",
   ...
 }:
 
+let
+  # Each shell's own prompt character, as in its logo or default prompt.
+  # Escaped for Starship's format strings, where a bare $ starts a variable.
+  char =
+    lib.escape [ "\\" "$" "[" "]" "(" ")" ]
+      {
+        zsh = "%"; # logo
+        bash = "$"; # logo
+        powershell = ">"; # logo
+        nu = ">"; # default PROMPT_INDICATOR
+        fish = ">"; # default fish_prompt
+      }
+      .${shell};
+in
 {
   add_newline = false;
   format = pkgs.lib.concatStrings (
@@ -64,8 +80,8 @@
     # success_symbol = "[❯](purple)";
     # error_symbol = "[❯](red)";
     # vimcmd_symbol = "[❮](green)";
-    success_symbol = "[%](purple)";
-    error_symbol = "[%](red)";
+    success_symbol = "[${char}](purple)";
+    error_symbol = "[${char}](red)";
     vimcmd_symbol = "[$](green)";
   };
   git_branch = {
