@@ -51,12 +51,12 @@ in
   );
   # How long the previous command took (only if 2s or more), then the date and
   # time the prompt was drawn, at the right edge of the input line,
-  # e.g. 󰔛 3s · Thu Nov 12 01:06:06 -0800.
+  # e.g. 󰔛 3s · 11/12 01:06:06 -08.
   right_format = "$cmd_duration$time";
   time = {
     disabled = false;
     format = "[$time]($style)";
-    time_format = "%a %b %-d %H:%M:%S %:z";
+    time_format = "%-m/%-d %H:%M:%S %:::z"; # %:::z keeps minutes only when not :00
     style = "dimmed";
   };
   # Most modules are dimmed: the terminal's default text color, drawn fainter,
