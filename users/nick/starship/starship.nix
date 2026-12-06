@@ -83,12 +83,8 @@ in
     read_only = " 󰍁"; # nf-md-lock_outline, red by default
   };
   character = {
-    # success_symbol = "[❯](purple)";
-    # error_symbol = "[❯](red)";
-    # vimcmd_symbol = "[❮](green)";
     success_symbol = "[${char}](purple)";
     error_symbol = "[${char}](red)";
-    vimcmd_symbol = "[$](green)";
   };
   git_branch = {
     format = "[$branch(:$remote_branch)]($style) ";
