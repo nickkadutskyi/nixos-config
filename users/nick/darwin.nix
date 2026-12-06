@@ -40,6 +40,9 @@ in
     # ----------------------------------------------------------------
     pkgs.blueutil # Control bluetooth
     pkgs.duti # Set default apps for doc types and URL schemes
+    # GNU Make 4 as `make`, ahead of macOS's 3.81, which lacks .ONESHELL
+    # (nixos-config's Makefile needs it).
+    pkgs.gnumake
 
     # TODO: configure it
     # Provides php-debug
