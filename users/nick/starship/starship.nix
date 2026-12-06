@@ -26,9 +26,9 @@ in
   format = pkgs.lib.concatStrings (
     [
       "$sudo"
-      "$jobs"
       "$username"
       "$hostname"
+      "$jobs"
       "$nix_shell"
       "$directory"
     ]
