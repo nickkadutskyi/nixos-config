@@ -18,12 +18,12 @@ pkgs.writeShellApplication {
     cutoff=$(date -d "$days days ago" '+%Y-%m-%d %H:%M:%S')
 
     # Lines look like "  291   2026-11-29 18:57:12   (current)", oldest first.
+    generations=$(nix-env -p "$profile" --list-generations)
     mapfile -t old < <(
-      nix-env -p "$profile" --list-generations |
-        awk -v cutoff="$cutoff" -v keep="$keep" '
-          { num[NR] = $1; date[NR] = $2 " " $3; current[NR] = ($4 == "(current)") }
-          END { for (i = 1; i <= NR - keep; i++) if (!current[i] && date[i] < cutoff) print num[i] }
-        '
+      awk -v cutoff="$cutoff" -v keep="$keep" '
+        { num[NR] = $1; date[NR] = $2 " " $3; current[NR] = ($4 == "(current)") }
+        END { for (i = 1; i <= NR - keep; i++) if (!current[i] && date[i] < cutoff) print num[i] }
+      ' <<< "$generations"
     )
     if [ ''${#old[@]} -gt 0 ]; then
       nix-env -p "$profile" --delete-generations "''${old[@]}"
