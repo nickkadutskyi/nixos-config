@@ -95,12 +95,6 @@ in
         };
       };
     };
-    settings = {
-      extra-trusted-users = [
-        "@admin"
-        user
-      ];
-    };
   };
 
   # File sharing without guest access (only logins, over the LAN or Tailscale),
