@@ -141,7 +141,7 @@ in
   nix_shell = {
     format = "[$symbol$state]($style) ";
     style = "dimmed";
-    symbol = "󱄅";
+    symbol = "";
     heuristic = true;
     impure_msg = " 󰻍";
     pure_msg = " ";
@@ -158,7 +158,7 @@ in
   };
   # Background or suspended jobs: a marker for one, the count for two or more.
   jobs = {
-    format = "[$symbol$number]($style) ";
+    format = "[$symbol]($style)[ $number]($style) ";
     symbol = ""; # nf-oct-gear
     style = "dimmed";
   };
