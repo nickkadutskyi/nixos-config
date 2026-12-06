@@ -1,201 +1,219 @@
-# Connectivity info for Linux VM
-NIXADDR ?= unset
-NIXPORT ?= 22
-NIXUSER ?= nick
+# Builds this machine's system, deploys NixOS hosts, and reinstalls x2400
+# (Server-ThinkPad-x240-0). Personal machines switch with `switch` instead.
+#
+#   make build                                 build this machine, don't activate
+#   make deploy                                build x2400 on mba1, push to Attic,
+#                                              switch it
+#   make deploy HOST=<ssh alias> NAME=<nixosConfiguration>   the same for
+#                                              another NixOS host
+#   make x2400/deploy                          `deploy` for x2400, whatever HOST
+#                                              and NAME say (BUILDER still works)
+#
+# Reinstall x2400: boot it from the NixOS installer, set a root password with
+# `passwd` on its console, and note its IP address. Then:
+#
+#   make x2400/install NIXADDR=<installer IP>  erase the disk, install a base
+#                                              system with x2400's keys, reboot
+#   make x2400/bootstrap NIXADDR=<x2400 IP>    switch to the full system
+#
+# The vm/* targets this file started from are gone; they're in
+# https://github.com/mitchellh/nixos-config/blob/main/Makefile.
 
-# Get the path to this Makefile and directory
-MAKEFILE_DIR := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
-
-# The name of the nixosConfiguration in the flake
-NIXNAME ?= $(hostname)
-
-# SSH options that are used. These aren't meant to be overridden but are
-# reused a lot so we just store them up here.
-# SSH_OPTIONS=-o PubkeyAuthentication=no -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no
-SSH_OPTIONS=-o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no
-
-# We need to do some OS switching below.
-UNAME := $(shell uname)
-
-switch:
-ifeq ($(UNAME), Darwin)
-	nix run --extra-experimental-features "nix-command flakes" nix-darwin -- switch --flake ".#${NIXNAME}"
-else
-	sudo NIXPKGS_ALLOW_UNSUPPORTED_SYSTEM=1 nixos-rebuild switch --flake ".#${NIXNAME}"
+ifeq ($(filter oneshell,$(.FEATURES)),)
+$(error Needs GNU Make 3.82 or later for .ONESHELL; this is $(MAKE_VERSION) (macOS's own make, before the first switch puts gnumake ahead of it). Run: nix run nixpkgs#gnumake -- $(MAKECMDGOALS))
 endif
 
-# bootstrap a brand new VM. The VM should have NixOS ISO on the CD drive
-# and just set the password of the root user to "root". This will install
-# NixOS. After installing NixOS, you must reboot and set the root password
-# for the next step.
-#
-# NOTE(mitchellh): I'm sure there is a way to do this and bootstrap all
-# in one step but when I tried to merge them I got errors. One day.
-vm/bootstrap0:
-	ssh $(SSH_OPTIONS) -p$(NIXPORT) root@$(NIXADDR) " \
-		parted /dev/sda -- mklabel gpt; \
-		parted /dev/sda -- mkpart primary 512MB -8GB; \
-		parted /dev/sda -- mkpart primary linux-swap -8GB 100\%; \
-		parted /dev/sda -- mkpart ESP fat32 1MB 512MB; \
-		parted /dev/sda -- set 3 esp on; \
-		sleep 1; \
-		mkfs.ext4 -L nixos /dev/sda1; \
-		mkswap -L swap /dev/sda2; \
-		mkfs.fat -F 32 -n boot /dev/sda3; \
-		sleep 1; \
-		mount /dev/disk/by-label/nixos /mnt; \
-		mkdir -p /mnt/boot; \
-		mount /dev/disk/by-label/boot /mnt/boot; \
-		nixos-generate-config --root /mnt; \
-		sed --in-place '/system\.stateVersion = .*/a \
-			nix.package = pkgs.nixVersions.latest;\n \
-			nix.extraOptions = \"experimental-features = nix-command flakes\";\n \
-  			services.openssh.enable = true;\n \
-			services.openssh.settings.PasswordAuthentication = true;\n \
-			services.openssh.settings.PermitRootLogin = \"yes\";\n \
-			users.users.root.initialPassword = \"root\";\n \
-		' /mnt/etc/nixos/configuration.nix; \
-		nixos-install --no-root-passwd && reboot; \
-	"
+SHELL := bash
+.SHELLFLAGS := -euo pipefail -c
+.ONESHELL:
 
-# after bootstrap0, run this to finalize. After this, do everything else
-# in the VM unless secrets change.
-vm/bootstrap:
-	NIXUSER=root $(MAKE) vm/copy
-	NIXUSER=root $(MAKE) vm/switch
-	$(MAKE) vm/secrets
-	ssh $(SSH_OPTIONS) -p$(NIXPORT) $(NIXUSER)@$(NIXADDR) " \
-		sudo reboot; \
-	"
+MAKEFILE_DIR := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 
-# copy our secrets into the VM
-vm/secrets:
-	# GPG keyring
-	rsync -av -e 'ssh $(SSH_OPTIONS)' \
-		--exclude='.#*' \
-		--exclude='S.*' \
-		--exclude='*.conf' \
-		$(HOME)/.gnupg/ $(NIXUSER)@$(NIXADDR):~/.gnupg
-	# SSH keys
-	rsync -av -e 'ssh $(SSH_OPTIONS)' \
-		--exclude='environment' \
-		$(HOME)/.ssh/ $(NIXUSER)@$(NIXADDR):~/.ssh
+# nixos-config-private next to this checkout (~/Developer, or ~/.config on
+# NixOS). Without it, `build` uses this repository; x2400 needs it.
+PRIVATE ?= $(firstword $(wildcard $(MAKEFILE_DIR)/../nixos-config-private $(HOME)/.config/nixos-config-private))
+FLAKE ?= $(or $(PRIVATE),$(MAKEFILE_DIR))
 
-# copy the Nix configurations into the VM.
-vm/copy:
-	rsync -av -e 'ssh $(SSH_OPTIONS) -p$(NIXPORT)' \
-		--exclude='vendor/' \
-		--exclude='.git/' \
-		--exclude='.git-crypt/' \
-		--exclude='.jj/' \
-		--exclude='iso/' \
-		--rsync-path="sudo rsync" \
-		$(MAKEFILE_DIR)/ $(NIXUSER)@$(NIXADDR):/nixos-config
+X2400 := Server-ThinkPad-x240-0
+# The host `deploy` switches: its ssh alias and its nixosConfiguration in
+# nixos-config-private.
+HOST ?= x2400
+NAME ?= $(X2400)
+SYSTEM = path:$(PRIVATE)\#nixosConfigurations.$(NAME).config.system.build.toplevel
+# x86_64-linux machine that builds the system, so the host keeps serving.
+BUILDER ?= mba1
+NIXADDR ?=
 
-# run the nixos-rebuild switch command. This does NOT copy files so you
-# have to run vm/copy before.
-vm/switch:
-	ssh $(SSH_OPTIONS) -p$(NIXPORT) $(NIXUSER)@$(NIXADDR) " \
-		sudo NIXPKGS_ALLOW_UNSUPPORTED_SYSTEM=1 nixos-rebuild switch --flake \"/nixos-config#${NIXNAME}\" \
-	"
+# x2400's SSH host keys, in its 1Password vault. The host key also decrypts
+# its sops secrets, so a reinstall keeps its identity and its secrets.
+HOST_KEY := op://$(X2400)/SSH host key/private key?ssh-format=openssh
+INITRD_KEY := op://$(X2400)/initrd SSH host key/private key?ssh-format=openssh
 
-# bootstrap x240 from scratch. Prior to running this, you need to
-# boot the x240 from the NixOS ISO and set the root password to "root".
-x240/bootstrap0:
-	ssh -t $(SSH_OPTIONS) -p$(NIXPORT) root@$(NIXADDR) " \
-		parted -s /dev/sda -- mklabel gpt; \
-		parted -s /dev/sda -- mkpart primary 512MB 100\%; \
-		parted -s /dev/sda -- mkpart ESP fat32 1MB 512MB; \
-		parted -s /dev/sda -- set 2 esp on; \
-		sleep 1; \
-		cryptsetup luksFormat /dev/sda1; \
-		cryptsetup open --type luks /dev/sda1 enc-pv; \
-		pvcreate /dev/mapper/enc-pv; \
-		vgcreate vg /dev/mapper/enc-pv; \
-		lvcreate -L 10G -n swap vg; \
-		lvcreate -l 100%VG -n root vg; \
-		sleep 1; \
-		mkfs.fat -F 32 -n boot /dev/sda2; \
-		mkfs.ext4 -j -L root /dev/vg/root; \
-		mkswap -L swap /dev/vg/swap; \
-		sleep 1; \
-		mount /dev/vg/root /mnt; \
-		mkdir /mnt/boot; \
-		mount /dev/sda2 /mnt/boot; \
-		swapon /dev/vg/swap; \
-		nixos-generate-config --root /mnt; \
-		sed --in-place '/system\.stateVersion = .*/a \
-			nix.package = pkgs.nixVersions.latest;\n \
-			nix.extraOptions = \"experimental-features = nix-command flakes\";\n \
-			services.openssh.enable = true;\n \
-			services.openssh.settings.PasswordAuthentication = true;\n \
-			services.openssh.settings.PermitRootLogin = \"yes\";\n \
-			users.users.root.initialPassword = \"root\";\n \
-			boot.initrd.luks.devices = {\n \
-			  rootfs = {\n \
-			    name = \"rootfs\";\n \
-			    device = \"/dev/sda1\";\n \
-			    preLVM = true;\n \
-			  };\n \
-			};\n \
-			boot.loader.grub = {\n \
-			  device = \"/dev/sda\";\n \
-			};\n \
-		' /mnt/etc/nixos/configuration.nix; \
-		nixos-install --no-root-passwd && reboot; \
-	"
+# The installer, pinned to the key confirmed in x2400/trust; one connection,
+# so its root password is asked once.
+INSTALLER_KNOWN_HOSTS := /tmp/x2400-installer-known_hosts
+INSTALLER_SSH = ssh -o UserKnownHostsFile=$(INSTALLER_KNOWN_HOSTS) -o GlobalKnownHostsFile=/dev/null \
+	-o StrictHostKeyChecking=yes -o ControlMaster=auto -o ControlPath=/tmp/x2400-installer-%C \
+	-o ControlPersist=10m root@$(NIXADDR)
+# x2400 by address, checked against its pinned key (nixos-config-private's
+# known_hosts), before Tailscale is up.
+X2400_PIN := -o HostKeyAlias=x2400 -o GlobalKnownHostsFile=~/.ssh/known_hosts.d/home \
+	-o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=yes
 
-# after x240/bootstrap0, run this to finalize. After this, do everything else
-# in the VM unless secrets change.
-x240/bootstrap1:
-	NIXUSER=root $(MAKE) remote/copy
-	ssh $(SSH_OPTIONS) -p$(NIXPORT) root@$(NIXADDR) " \
-		sudo mkdir -p /etc/secrets/initrd; \
-		sudo ssh-keygen -t ed25519 -N \"\" -f /etc/secrets/initrd/ssh_host_ed25519_key; \
-	"
-	# This will fail due to age keys not being present so continue on error
-	NIXNAME="Server-x240-0" NIXUSER=root $(MAKE) remote/switch || true
-	NIXNAME="Server-x240-0" $(MAKE) remote/secrets
-	# Run switch again to configure whatever required the age keys
-	NIXNAME="Server-x240-0" NIXUSER=root $(MAKE) remote/switch
-	ssh $(SSH_OPTIONS) -p$(NIXPORT) $(NIXUSER)@$(NIXADDR) " \
-		sudo reboot; \
-	"
+# Sets $override to build with this checkout instead of the nixos-config that
+# the private flake.lock pins, by the same rule as `switch`: when this checkout
+# has uncommitted changes, is ahead of the lock, or has diverged from it, but
+# not when it's behind, which would undo changes already in the lock. path:
+# (not git+file:) so files git doesn't track yet are included too.
+define public_override
+override=()
+lock=$$(jq -r '.nodes["nixos-config"].locked.rev // empty' "$(PRIVATE)/flake.lock")
+head=$$(git -C "$(MAKEFILE_DIR)" rev-parse HEAD)
+is_ancestor() { git -C "$(MAKEFILE_DIR)" merge-base --is-ancestor "$$1" "$$2" 2>/dev/null; }
+why=
+if [ -n "$$(git -C "$(MAKEFILE_DIR)" status --porcelain)" ]; then why="it has uncommitted changes"
+elif [ -z "$$lock" ] || [ "$$head" = "$$lock" ]; then :
+elif is_ancestor "$$lock" "$$head"; then why="it's ahead of the lock ($${lock:0:12})"
+elif is_ancestor "$$head" "$$lock"; then echo "local nixos-config is behind the lock ($${lock:0:12}), using the lock"
+else why="it has diverged from the lock ($${lock:0:12}), so changes only in the lock are missing"
+fi
+if [ -n "$$why" ]; then
+  override=(--override-input nixos-config "path:$(MAKEFILE_DIR)")
+  echo "using the local nixos-config: $$why"
+fi
+endef
 
-x240/sync:
-	$(MAKE) remote/copy
-	NIXNAME="Server-x240-0" $(MAKE) remote/secrets
-	NIXNAME="Server-x240-0" $(MAKE) remote/switch
+# Builds NAME's system on BUILDER and sets $out. The out-link keeps it there.
+define build_system
+$(public_override)
+drv=$$(nix eval --raw $${override[@]+"$${override[@]}"} "$(SYSTEM).drvPath")
+nix copy --derivation --to ssh-ng://$(BUILDER) "$$drv"
+out=$$(ssh $(BUILDER) "nix build --print-out-paths --out-link .cache/$(HOST)-system '$$drv^*'")
+echo "built $$out on $(BUILDER)"
+endef
 
-# copy the Nix configurations into the machine.
-remote/copy:
-	rsync -avr -e 'ssh $(SSH_OPTIONS) -p$(NIXPORT)' \
-		--exclude='.git/' \
-		--exclude='.git-crypt/' \
-		--exclude='.DS_Store' \
-		--rsync-path="sudo rsync" \
-		--delete \
-		$(MAKEFILE_DIR)/ $(NIXUSER)@$(NIXADDR):/nixos-config
+.PHONY: build deploy x2400/deploy x2400/trust x2400/install x2400/keys x2400/bootstrap require-private require-addr
 
-# run the nixos-rebuild switch command. This does NOT copy files so you
-# have to run copy before.
-remote/switch:
-	ssh $(SSH_OPTIONS) -p$(NIXPORT) $(NIXUSER)@$(NIXADDR) " \
-		[ \"$(uname)\" = \"Darwin\" ] && \
-		  nix run --extra-experimental-features \"nix-command flakes\" nix-darwin -- \
-		    switch --flake \"~/.config/nixos-config/.#${NIXNAME}\" \
-		|| \
-		  sudo NIXPKGS_ALLOW_UNSUPPORTED_SYSTEM=1 nixos-rebuild \
-		    switch --flake \"/nixos-config#${NIXNAME}\" \
-	"
+build:
+	host=$$(scutil --get LocalHostName 2>/dev/null || hostname -s)
+	if [ "$$(uname)" = Darwin ]; then
+	  attr=darwinConfigurations.$$host.system
+	else
+	  attr=nixosConfigurations.$$host.config.system.build.toplevel
+	fi
+	echo "building $$attr from $(FLAKE)"
+	nix build --no-link --print-out-paths "path:$(FLAKE)#$$attr"
 
-# copy our secrets into the machine. TODO: bring machine specific private key from 1Password
-remote/secrets:
-	# SSH keys
-	op read "op://${NIXNAME}/${NIXNAME}/private key?ssh-format=openssh" | \
-        ssh $(SSH_OPTIONS) -p$(NIXPORT) $(NIXUSER)@$(NIXADDR) \
-          "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat > ~/.ssh/${NIXNAME} && chmod 600 ~/.ssh/${NIXNAME}"
-	# AGE keys: the machine key only (not a personal machine), written by
-	# init-age.sh like everywhere else, keeping any other keys in keys.txt
-	INIT_AGE_SSH="ssh $(SSH_OPTIONS) -p$(NIXPORT)" $(MAKEFILE_DIR)/init-age.sh \
-	  --ssh $(NIXUSER)@$(NIXADDR) --machine-only $(NIXNAME)
+# Deploys the private checkout as it is, uncommitted changes included. The
+# host fetches the system from Attic; -t lets sudo ask for a password there
+# (x2400 doesn't).
+deploy: require-private
+	$(build_system)
+	# A host that builds for itself (BUILDER=$(HOST), e.g. x2400 with mba1
+	# away) needs no push: the system is already there, and on x2400
+	# attic-watch-store uploads it.
+	[ "$(BUILDER)" = "$(HOST)" ] || ssh $(BUILDER) "attic push nick-main $$out"
+	ssh -t $(HOST) "sudo nix-store --realise --option narinfo-cache-negative-ttl 0 $$out >/dev/null \
+	  && sudo nix-env -p /nix/var/nix/profiles/system --set $$out \
+	  && sudo $$out/bin/switch-to-configuration switch"
+
+x2400/deploy: override HOST := x2400
+x2400/deploy: override NAME := $(X2400)
+x2400/deploy: deploy
+
+# The installer gets a new host key on every boot, so compare it with the
+# installer's screen before anything is sent to it.
+x2400/trust: require-addr
+	@key=$$(ssh-keyscan -T 10 -t ed25519 $(NIXADDR) 2>/dev/null)
+	[ -n "$$key" ] || { echo "no SSH server at $(NIXADDR)" >&2; exit 1; }
+	echo "The installer at $(NIXADDR) has key $$(ssh-keygen -lf - <<<"$$key" | awk '{print $$2}')."
+	echo "On its console, run: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub"
+	read -rp "Do they match? [y/N] " ok
+	[ "$$ok" = y ] || exit 1
+	printf '%s\n' "$$key" > $(INSTALLER_KNOWN_HOSTS)
+
+x2400/install: require-addr x2400/trust
+	$(INSTALLER_SSH) 'test "$$(findmnt -no FSTYPE /)" = tmpfs' ||
+	  { echo "$(NIXADDR) isn't running the NixOS installer" >&2; exit 1; }
+	read -rp "Erase /dev/sda on $(NIXADDR)? Type ERASE: " ok
+	[ "$$ok" = ERASE ]
+	$(INSTALLER_SSH) -t '
+	  set -euo pipefail
+	  parted -s /dev/sda -- mklabel gpt
+	  parted -s /dev/sda -- mkpart primary 512MB 100%
+	  parted -s /dev/sda -- mkpart ESP fat32 1MB 512MB
+	  parted -s /dev/sda -- set 2 esp on
+	  sleep 1
+	  cryptsetup luksFormat /dev/sda1
+	  cryptsetup open /dev/sda1 rootfs
+	  pvcreate /dev/mapper/rootfs
+	  vgcreate vg /dev/mapper/rootfs
+	  lvcreate -L 10G -n swap vg
+	  lvcreate -l 100%FREE -n root vg
+	  mkfs.fat -F 32 -n boot /dev/sda2
+	  mkfs.ext4 -L root /dev/vg/root
+	  mkswap -L swap /dev/vg/swap
+	  mount /dev/disk/by-label/root /mnt
+	  mkdir -p /mnt/boot
+	  mount /dev/disk/by-label/boot /mnt/boot
+	  swapon /dev/vg/swap
+	  nixos-generate-config --root /mnt
+	'
+	# A base system that root logs into with the personal machines' keys only.
+	keys=$$(for m in Nicks-MacBook-Air-0 Nicks-MacBook-Air-1 Nicks-Mac-mini-0; do
+	  printf '    "%s"\n' "$$(cat $(MAKEFILE_DIR)/users/nick/ssh/$$m.pub)"
+	done)
+	$(INSTALLER_SSH) 'cat > /mnt/etc/nixos/bootstrap.nix && sed -i "s|./hardware-configuration.nix|& ./bootstrap.nix|" /mnt/etc/nixos/configuration.nix' <<EOF
+	{ lib, ... }:
+	{
+	  nix.settings.experimental-features = [ "nix-command" "flakes" ];
+	  # The repository's name for it; nixos-generate-config may already set it.
+	  boot.initrd.luks.devices.rootfs.device = lib.mkDefault "/dev/sda1";
+	  services.openssh = {
+	    enable = true;
+	    settings.PasswordAuthentication = false;
+	    settings.KbdInteractiveAuthentication = false;
+	    settings.PermitRootLogin = "prohibit-password";
+	  };
+	  users.users.root.openssh.authorizedKeys.keys = [
+	$$keys
+	  ];
+	}
+	EOF
+	$(MAKE) --no-print-directory x2400/keys
+	$(INSTALLER_SSH) 'nixos-install --no-root-passwd'
+	read -rp "Installed. Remove the USB stick, then press Enter to reboot. " _
+	$(INSTALLER_SSH) reboot || true
+	rm -f $(INSTALLER_KNOWN_HOSTS)
+	echo "Unlock the disk at x2400's console, then: make x2400/bootstrap NIXADDR=$(NIXADDR)"
+
+# Copies x2400's host keys from 1Password into the installed system, before
+# its first boot, so sshd never makes new ones.
+x2400/keys: require-addr
+	[ -s $(INSTALLER_KNOWN_HOSTS) ] || { echo "run make x2400/trust first" >&2; exit 1; }
+	install_key() {
+	  op read "$$1" | $(INSTALLER_SSH) "install -d -m 755 $$(dirname $$2) && umask 077 && cat > $$2 \
+	    && ssh-keygen -y -f $$2 > $$2.pub && chmod 644 $$2.pub && ssh-keygen -lf $$2.pub"
+	}
+	install_key "$(HOST_KEY)" /mnt/etc/ssh/ssh_host_ed25519_key
+	install_key "$(INITRD_KEY)" /mnt/etc/secrets/initrd/ssh_host_ed25519_key
+
+# Attic runs on x2400, so a fresh install has no cache: copy the system from
+# BUILDER straight to x2400, then reboot into it.
+# Always x2400's system, whatever HOST and NAME say.
+x2400/bootstrap: override HOST := x2400
+x2400/bootstrap: override NAME := $(X2400)
+x2400/bootstrap: require-private require-addr
+	$(build_system)
+	ssh $(BUILDER) "NIX_SSHOPTS='$(X2400_PIN)' nix copy --to ssh-ng://root@$(NIXADDR) $$out"
+	ssh $(X2400_PIN) root@$(NIXADDR) "nix-env -p /nix/var/nix/profiles/system --set $$out \
+	  && $$out/bin/switch-to-configuration boot && systemctl --no-block reboot"
+	echo "x2400 is rebooting into the full system. Unlock its disk with ssh x2400_initrd,"
+	echo "then log in as nick over the LAN and run: sudo tailscale up --advertise-tags=tag:server,tag:kadu"
+	echo "Restore Postgres from S3 with restic-postgres (see the x2400 config)."
+
+require-private:
+	@[ -n "$(PRIVATE)" ] || { echo "x2400 is defined in nixos-config-private: clone it next to this repository" >&2; exit 1; }
+
+require-addr:
+	@[ -n "$(NIXADDR)" ] || { echo "set NIXADDR=<IP address>" >&2; exit 1; }

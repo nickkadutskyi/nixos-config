@@ -74,14 +74,29 @@ name as used in the flakes, e.g. `Nicks-MacBook-Air-2`.
 3. Steps 4 to 7 as on macOS. On NixOS the checkouts can also live in
    `~/.config` instead of `~/Developer`.
 
-## A machine without 1Password (e.g. a server)
+## Installing over SSH
 
-From a personal machine, install only its machine key over SSH:
-```sh
-./init-age.sh --ssh <host> --machine-only <Hostname>
-```
-`--ssh` works for personal machines too (without `--machine-only`): 1Password
-approves on the machine you run it from.
+`init-age.sh --ssh <host>` installs a machine's age keys from the machine you
+run it on, where 1Password approves.
+
+## x2400 (server)
+
+x2400 decrypts its secrets with its SSH host key, which, with its initrd's host
+key, is kept in its 1Password vault (`SSH host key`, `initrd SSH host key`). A
+reinstall puts both back, so its secrets, pinned host keys and Rex hosts keep
+working. The [Makefile](Makefile) drives it from a personal machine with
+nixos-config-private next to this checkout. It needs GNU Make 3.82 or later,
+which Home Manager installs on the Macs ahead of macOS's 3.81; before a Mac's
+first switch, run it as `nix run nixpkgs#gnumake -- <target>`.
+
+- `make x2400/deploy` (or `make deploy`): build x2400 on mba1, push to Attic,
+  switch. `BUILDER=x2400` builds on x2400 itself when mba1 is away. `make
+  deploy HOST=<ssh alias> NAME=<nixosConfiguration>` deploys another NixOS host
+  the same way.
+- Reinstall: boot the NixOS installer, set a root password with `passwd`, then
+  `make x2400/install NIXADDR=<installer IP>` (erases the disk, installs a base
+  system with the host keys), unlock the disk at the console, and
+  `make x2400/bootstrap NIXADDR=<x2400 IP>`.
 
 ## Day to day
 
@@ -99,7 +114,7 @@ keys in 1Password (`~/.config/sops/age/keys.txt` holds both):
 | Key | 1Password | Decrypts |
 |---|---|---|
 | personal | vault and item `Personal-Machine` | `secrets/personal/`, shared by all personal machines |
-| machine | vault and item `<Hostname>` | secrets for that machine only, e.g. `secrets/server/` |
+| machine | vault and item `<Hostname>` | secrets for that machine only, e.g. `secrets/server/` (x2400 itself decrypts with its SSH host key) |
 
 Recipients are in `.sops.yaml`. After changing them, run
 `sops updatekeys <file>` for each affected file.
