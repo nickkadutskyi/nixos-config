@@ -9,8 +9,11 @@
   add_newline = false;
   format = pkgs.lib.concatStrings (
     [
+      "$sudo"
+      "$jobs"
       "$username"
       "$hostname"
+      "$nix_shell"
       "$directory"
     ]
     ++ (
@@ -23,20 +26,16 @@
         ]
     )
     ++ [
-      # "$git_status"
       "$git_state"
-      "$nix_shell"
       "$direnv"
-      # "$shlvl"
-      "$sudo"
-      # "$cmd_duration"
-      # "$line_break"
+      "$status"
       "$character"
     ]
   );
-  # Date and time the prompt was drawn (when the previous command finished),
-  # at the right edge of the input line, e.g. Thu Nov 12 01:06:06 -0800.
-  right_format = "$time";
+  # How long the previous command took (only if 2s or more), then the date and
+  # time the prompt was drawn, at the right edge of the input line,
+  # e.g. took 3s Thu Nov 12 01:06:06 -0800.
+  right_format = "$cmd_duration$time";
   time = {
     disabled = false;
     format = "[$time]($style)";
@@ -47,12 +46,14 @@
   # so it stays readable in both light and dark themes. The path is blue, user
   # and host (shown over SSH) are yellow, and root and sudo are bold red.
   username = {
-    format = "[$user]($style) [at](dimmed) ";
+    format = "[$user]($style) ";
     style_user = "yellow";
     style_root = "bold red"; # starship's default, kept explicit; matches sudo
   };
+  # "at" lives here, not in username, so a local root prompt doesn't end in
+  # a dangling "root at". Over SSH the username always shows before it.
   hostname = {
-    format = "[$ssh_symbol$hostname]($style) ";
+    format = "[at](dimmed) [$ssh_symbol$hostname]($style) ";
     ssh_symbol = "󰌘 ";
     style = "yellow";
   };
@@ -137,15 +138,22 @@
     loaded_msg = "󰏖 ";
     unloaded_msg = "󰏗 ";
   };
-  shlvl = {
-    disabled = false;
-    symbol = " ";
+  # Background or suspended jobs: a marker for one, the count for two or more.
+  jobs = {
+    format = "[$symbol$number]($style) ";
+    symbol = ""; # nf-oct-gear
     style = "dimmed";
+  };
+  # The failed command's exit code, next to the red prompt character.
+  status = {
+    disabled = false;
+    format = "[$status]($style) ";
+    style = "red";
   };
   sudo = {
     disabled = false;
     format = "[$symbol]($style) ";
-    symbol = "󰠠 ";
+    symbol = "󰠠";
     style = "bold red"; # same as username's style_root
   };
   cmd_duration = {

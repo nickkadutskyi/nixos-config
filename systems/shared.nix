@@ -29,4 +29,10 @@
     pkgs.tree
     pkgs.wget
   ];
+
+  # sudo resets the environment, dropping SSH_CONNECTION, so in `sudo -s` over
+  # SSH the prompt no longer knows it's remote and hides the hostname.
+  security.sudo.extraConfig = ''
+    Defaults env_keep += "SSH_CONNECTION SSH_CLIENT SSH_TTY"
+  '';
 }
