@@ -46,8 +46,8 @@ NIXADDR ?=
 
 # x2400's SSH host keys, in its 1Password vault. The host key also decrypts
 # its sops secrets, so a reinstall keeps its identity and its secrets.
-HOST_KEY := op://$(X2400)/SSH host key/private key?ssh-format=openssh
-INITRD_KEY := op://$(X2400)/initrd SSH host key/private key?ssh-format=openssh
+HOST_KEY := op://$(X2400)/x2400-host/private key?ssh-format=openssh
+INITRD_KEY := op://$(X2400)/x2400-initrd-host/private key?ssh-format=openssh
 
 # The installer, pinned to the key confirmed in x2400/trust; one connection,
 # so its root password is asked once.
