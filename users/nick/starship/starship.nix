@@ -45,6 +45,7 @@ in
       "$git_state"
       "$direnv"
       "$status"
+      "$shell"
       "$character"
     ]
   );
@@ -101,7 +102,7 @@ in
   };
   git_state = {
     format = "\([$state($progress_current/$progress_total)]($style)\) ";
-    style = "dimmed";
+    style = "yellow"; # a warning, like jj's (immutable) and (hidden)
   };
   # Shows jj modules in jj repos and git modules otherwise. The jj modules share
   # a single `jj show` call; the starship package is wrapped so that call runs
@@ -120,7 +121,7 @@ in
   };
   # Only rendered when @ is divergent, since $change_offset is empty otherwise.
   jj_change = {
-    format = "([\\(divergent/$change_offset\\)](cyan) )";
+    format = "([\\(divergent/$change_offset\\)](yellow) )";
   };
   # The change's state, plus a single 󰇂 when @ has any file changes. The file
   # kinds render as zero-width spaces so only the 󰇂 shows, not counts.
@@ -159,6 +160,13 @@ in
     format = "[$symbol$number]($style) ";
     symbol = ""; # nf-oct-gear
     style = "dimmed";
+  };
+  # The shell's name, in the prompt character's color, for every shell but
+  # zsh (the main one), e.g. "bsh $".
+  shell = {
+    disabled = shell == "zsh";
+    format = "[$indicator]($style) ";
+    style = "purple";
   };
   # The failed command's exit code, next to the red prompt character.
   status = {
