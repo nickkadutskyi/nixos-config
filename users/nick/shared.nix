@@ -353,6 +353,9 @@ in
   programs.zsh = {
     enable = true;
     dotDir = "${config.xdg.configHome}/zsh";
+    # Explicit, since zsh picks vi mode itself when $EDITOR contains "vi"
+    # (nvim). nix-darwin's /etc/zshrc already runs `bindkey -e`; NixOS's doesn't.
+    defaultKeymap = "emacs";
     enableCompletion = true;
     autosuggestion = {
       enable = true;
