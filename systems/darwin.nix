@@ -142,6 +142,28 @@ in
     };
   };
 
+  # Determinate Nixd garbage collects on its own, but never deletes old system
+  # generations, and each one keeps its store paths alive. Drop the ones older
+  # than 7 days weekly (keeping the newest 5) and let Determinate collect what
+  # they held; Determinate advises against running a second collector. launchd
+  # runs a missed interval when the Mac wakes.
+  launchd.daemons.prune-system-generations = {
+    path = [ "/nix/var/nix/profiles/default" ];
+    script = "${pkgs.prune-generations}/bin/prune-generations /nix/var/nix/profiles/system 7 5";
+    serviceConfig = {
+      StartCalendarInterval = [
+        {
+          Weekday = 0;
+          Hour = 12;
+          Minute = 0;
+        }
+      ];
+      ProcessType = "Background";
+      StandardOutPath = "/var/log/prune-system-generations.log";
+      StandardErrorPath = "/var/log/prune-system-generations.log";
+    };
+  };
+
   # Remote Login with keys only. A password would let anyone who can reach
   # port 22 (the LAN, café Wi-Fi, the tailnet) guess the admin password that
   # also unlocks sudo. sshd keeps the first value it reads, and this file

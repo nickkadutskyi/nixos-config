@@ -8,6 +8,7 @@ final: prev: {
   aws_cd_deployments = import ./aws_cd_deployments.nix { pkgs = final; };
   aws_ec2_instances = import ./aws_ec2_instances.nix { pkgs = final; };
   list-projects = import ./list-projects.nix { pkgs = final; };
+  prune-generations = import ./prune-generations.nix { pkgs = final; };
   switch = import ./switch.nix { pkgs = final; };
   tizen = import ./tizen.nix { pkgs = final; };
   tizen-sdb = import ./tizen-sdb.nix { pkgs = final; };
