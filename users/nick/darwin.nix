@@ -29,7 +29,10 @@ in
   # Tool Theme Switching
   services.tool-theme.enable = true;
   # Snippety Helper
-  services.snippety-helper.enable = true;
+  services.snippety-helper = {
+    enable = true;
+    commands.address = ./snippety-helper/address.sh;
+  };
 
   #---------------------------------------------------------------------
   # Packages
