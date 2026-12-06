@@ -60,7 +60,6 @@ in
     "Workspace.terminalCellHeightPercent" = 30.0;
     "Workspace.terminalAllowsLigatures" = false;
     "Workspace.terminalImproveTextContrast" = false;
-    "Workspace.terminalCursorStyle" = "bar";
     "Workspace.terminalOptionKeyBehavior" = "leftActsAsAlt";
     # Each machine sets its own terminalPaddingX and terminalPaddingY.
     "Workspace.terminalPaddingColor" = "background";
