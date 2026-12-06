@@ -80,6 +80,7 @@ in
     truncation_length = 2;
     fish_style_pwd_dir_length = 1;
     style = "blue";
+    read_only = " 󰍁"; # nf-md-lock_outline, red by default
   };
   character = {
     # success_symbol = "[❯](purple)";
@@ -105,7 +106,7 @@ in
     deleted = "​";
   };
   git_state = {
-    format = "\([$state($progress_current/$progress_total)]($style)\) ";
+    format = "[\\($state( $progress_current/$progress_total)\\)]($style) ";
     style = "yellow"; # a warning, like jj's (immutable) and (hidden)
   };
   # Shows jj modules in jj repos and git modules otherwise. The jj modules share
@@ -156,8 +157,8 @@ in
     # Let `direnv status` detect .envrc instead (also keeps unloaded indicators).
     detect_env_vars = [ ];
     style = "dimmed";
-    loaded_msg = "󰏖 ";
-    unloaded_msg = "󰏗 ";
+    loaded_msg = "󰏖";
+    unloaded_msg = "󱧖"; # nf-md-package_variant_closed_remove
   };
   # Background or suspended jobs: a marker for one, the count for two or more.
   jobs = {
