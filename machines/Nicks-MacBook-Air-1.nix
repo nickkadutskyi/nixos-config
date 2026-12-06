@@ -20,6 +20,25 @@
   # Bootloader.
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
+  # The ESP is 1 GB and each kernel+initrd pair takes about 60 MB, so keep a
+  # few boot entries instead of one per generation.
+  boot.loader.systemd-boot.configurationLimit = 5;
+
+  # Weekly, drop system generations older than 7 days (keeping the newest 5),
+  # then collect garbage and hard-link identical files in the store. Timers
+  # are persistent, so a run missed while asleep happens at the next boot.
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+  };
+  systemd.services.nix-gc = {
+    path = [ config.nix.package ];
+    preStart = "${pkgs.prune-generations}/bin/prune-generations /nix/var/nix/profiles/system 7 5";
+  };
+  nix.optimise = {
+    automatic = true;
+    dates = [ "weekly" ];
+  };
 
   nix.settings = {
     extra-experimental-features = [
