@@ -30,6 +30,15 @@
     pkgs.wget
   ];
 
+  programs.zsh = {
+    # Home Manager populates fpath and initializes the prompt later, so the
+    # global defaults just do the same work twice. Both compinit calls also
+    # share $ZDOTDIR/.zcompdump with different fpaths, so each one rebuilt the
+    # dump on every interactive shell.
+    enableGlobalCompInit = false;
+    promptInit = "";
+  };
+
   # sudo resets the environment, dropping SSH_CONNECTION, so in `sudo -s` over
   # SSH the prompt no longer knows it's remote and hides the hostname.
   security.sudo.extraConfig = ''

@@ -196,13 +196,6 @@ in
     shell = pkgs.zsh;
   };
 
-  programs.zsh = {
-    # Home Manager populates fpath and initializes the prompt later, so the
-    # global nix-darwin defaults just do the same work twice.
-    enableGlobalCompInit = false;
-    promptInit = "";
-  };
-
   nix-homebrew = {
     enable = true;
     # nix-homebrew names brew after its own lock, so name our brew-src after
