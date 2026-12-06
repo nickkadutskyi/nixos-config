@@ -1,5 +1,5 @@
 # After each push to main, asks nixos-config-private to bump its nixos-config
-# input (its bump.yml evaluates every configuration before committing).
+# input (its bump.yml commits the bump, then evaluates every configuration).
 #
 # PRIVATE_REPO_ACTIONS_TOKEN is a fine-grained token for nixos-config-private
 # only, with just "Actions: Read and write": it can start that workflow but
