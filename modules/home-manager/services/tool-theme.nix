@@ -141,14 +141,6 @@ in
         }
       );
       default = {
-        tmux = {
-          mainConfigPath = "${config.xdg.configHome}/tmux/tmux-theme.conf";
-          lightThemePath = "${config.xdg.configHome}/tmux/tmux-light.conf";
-          darkThemePath = "${config.xdg.configHome}/tmux/tmux-dark.conf";
-          onSwitch = ''
-            ${lib.getExe pkgs.tmux} -L default source "${config.services.tool-theme.tools.tmux.mainConfigPath}" 2>/dev/null || true
-          '';
-        };
         fzf = {
           mainConfigPath = "${config.xdg.configHome}/fzf/fzfrc";
           lightThemePath = "${config.xdg.configHome}/fzf/light.fzfrc";

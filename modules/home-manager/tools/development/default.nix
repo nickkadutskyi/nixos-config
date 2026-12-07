@@ -138,14 +138,6 @@ in
     # Programs
     #---------------------------------------------------------------------
 
-    # PyPI install so the [ssh] extra can pin paramiko<4. The executable lands in ~/.local/bin.
-    programs.uv = {
-      enable = isDarwin;
-      tool.packages = [
-        "sqlit-tui[ssh,postgres,cockroachdb,mysql,duckdb,bigquery,d1]"
-      ];
-    };
-
     # Starship's jj modules run `jj show` without --ignore-working-copy, so give
     # starship a jj that always passes it. The watchman snapshot trigger keeps
     # the working copy commit up to date. Binary wrappers avoid starting bash on
@@ -180,66 +172,15 @@ in
         ''
           # Select and cd to the project directory
           function select-project() { ${select-project}/bin/select-project "$@" }
-          function handle-tmux(){
-            local p name code acc sess TMUX_BIN
-            TMUX_BIN=${pkgs.tmux}/bin/tmux
-            p="$1"
-            if [ -n "$p" ]; then
-              name="''${p%/}" && name="''${name##*/}" && name="''${name//[:,. ]/_}"
-              code="''${p%/*}" && code=''${code##*/} && code=''${code#"''${code%%[!0]*}"} && code="''${code//[:,. ]/_}"
-              acc="''${p%/*}" && acc=''${acc%/*} && acc=''${acc##*/} && acc="''${acc//[:,. ]/_}"
-              sess="$name"
-              if ! $TMUX_BIN has-session -t="$sess" 2>/dev/null; then
-                $TMUX_BIN new -ds "$sess" -c "$p" -n "$sess" \; select-pane -t "$sess":1.1 -T "$sess"
-                $TMUX_BIN send-keys -t "$sess" "ready-tmux" ^M
-              fi
-              if [[ -z "$TMUX" ]]; then
-                $TMUX_BIN attach -t "$sess"
-              else
-                $TMUX_BIN switchc -t "$sess"
-              fi
-            else
-              echo "No project provided."
-            fi
-          }
-          function prot() {
-            local p name code acc sess TMUX_BIN
-            p=$(select-project -t "$@")
-            handle-tmux "$p"
-          }
           function prd() {
-            local p name code acc sess TMUX_BIN
-            p=$(select-project -t "$@")
+            local p first rest
+            p=$(select-project "$@")
             read -r first rest <<< "$p"
 
             if [[ "$first" == "p" ]]; then
               p="$rest"
               if [ -n "$p" ]; then
                 cd "$p"
-              else
-                echo "No project provided."
-              fi
-            elif [[ "$first" == "t" ]]; then
-              p="$rest"
-              if [ -n "$p" ]; then
-                handle-tmux "$p"
-              else
-                echo "No project provided."
-              fi
-            elif [[ "$first" == "d" ]]; then
-              p="$rest"
-              if [ -n "$p" ]; then
-                cd "$p"
-                if command -v sqlit >/dev/null 2>&1; then
-                  if [[ "$(uname -s)" == "Darwin" ]]; then
-                    export SSH_AUTH_SOCK="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
-                  else
-                    export SSH_AUTH_SOCK="$HOME/.1password/agent.sock"
-                  fi
-                  sqlit .
-                else
-                  echo "sqlit is not available."
-                fi
               else
                 echo "No project provided."
               fi
