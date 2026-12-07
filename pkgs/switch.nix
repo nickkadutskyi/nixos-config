@@ -230,10 +230,7 @@ pkgs.writeShellScriptBin "switch"
     #    but only with code from the lock. (`nix run nix-darwin` would fetch
     #    darwin-rebuild from nix-darwin's master branch and run it as root.)
     HOST=${
-      if pkgs.stdenv.hostPlatform.isDarwin then
-        "$(/usr/sbin/scutil --get LocalHostName)"
-      else
-        "$(</proc/sys/kernel/hostname)"
+      if pkgs.stdenv.hostPlatform.isDarwin then "$(/usr/sbin/scutil --get LocalHostName)" else "$(</proc/sys/kernel/hostname)"
     }
     TARGET="$NIXOS_CONFIG_PRIVATE#${
       if pkgs.stdenv.hostPlatform.isDarwin then
@@ -267,7 +264,5 @@ pkgs.writeShellScriptBin "switch"
     fi
     say "activating $OUT..."
     as_root "$NIX_ENV" -p /nix/var/nix/profiles/system --set "$OUT"
-    as_root "$OUT"/${
-      if pkgs.stdenv.hostPlatform.isDarwin then "activate" else "bin/switch-to-configuration switch"
-    }
+    as_root "$OUT"/${if pkgs.stdenv.hostPlatform.isDarwin then "activate" else "bin/switch-to-configuration switch"}
   ''

@@ -1,0 +1,38 @@
+name: Check configuration
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: DeterminateSystems/determinate-nix-action@v3
+        id: nix
+      - name: Check formatting
+        run: nix fmt -- --ci
+      - name: Evaluate every configuration
+        if: ${{ !cancelled() && steps.nix.outcome == 'success' }}
+        shell: bash
+        run: |
+          failed=0
+          for type in darwinConfigurations nixosConfigurations; do
+            names=$(nix eval --no-update-lock-file --json ".#$type" --apply builtins.attrNames | jq -r '.[]')
+            for name in $names; do
+              echo "::group::$name"
+              if ! nix eval --no-update-lock-file --raw ".#$type.\"$name\".config.system.build.toplevel.drvPath"; then
+                echo "::error title=$name doesn't evaluate::See the \"$name\" group in this step's log."
+                failed=1
+              fi
+              echo
+              echo "::endgroup::"
+            done
+          done
+          exit "$failed"
