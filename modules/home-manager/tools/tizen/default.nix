@@ -44,10 +44,17 @@ in
             fi
             SIZES="128 256"
             if [ -d $DEVICE_MANAGER_ICONS_PATH ]; then
-              mkdir -p temp_dir/res
-              cp "${./icons}/device-256.png" temp_dir/res/
-              (cd temp_dir && ${pkgs.zip}/bin/zip -u $DEVICE_MANAGER_PATH/bin/device-ui-3.0.jar res/device-256.png)
-              rm -rf temp_dir
+              DEVICE_UI_JAR="$DEVICE_MANAGER_PATH/bin/device-ui-3.0.jar"
+              if ! ${pkgs.unzip}/bin/unzip -p "$DEVICE_UI_JAR" res/device-256.png 2>/dev/null \
+                | cmp -s - "${./icons}/device-256.png"; then
+                (
+                  tmp=$(mktemp -d)
+                  trap 'rm -rf "$tmp"' EXIT
+                  mkdir "$tmp/res"
+                  cp "${./icons}/device-256.png" "$tmp/res/"
+                  cd "$tmp" && ${pkgs.zip}/bin/zip -u "$DEVICE_UI_JAR" res/device-256.png
+                )
+              fi
               cp -f "${./icons}/device_manager.icns" $DEVICE_MANAGER_ICONS_PATH/"device_manager.icns"
               cp -f "${./icons}/device_manager.ico" $DEVICE_MANAGER_ICONS_PATH/"device_manager.ico"
               for size in $SIZES; do
