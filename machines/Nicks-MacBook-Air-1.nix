@@ -47,8 +47,11 @@
     ];
   };
 
-  boot.initrd.luks.devices."luks-3f43ec5d-e1b1-4e37-b8a5-3eef888b9d29".device =
-    "/dev/disk/by-uuid/3f43ec5d-e1b1-4e37-b8a5-3eef888b9d29";
+  boot.initrd.luks.devices."luks-3f43ec5d-e1b1-4e37-b8a5-3eef888b9d29" = {
+    device = "/dev/disk/by-uuid/3f43ec5d-e1b1-4e37-b8a5-3eef888b9d29";
+    # Let swap discard freed pages on the SSD too.
+    allowDiscards = true;
+  };
 
   # SSH into the initrd to unlock the disks remotely, like x2400:
   #   ssh mba1_initrd_lan_eth

@@ -36,8 +36,11 @@
     fsType = "ext4";
   };
 
-  boot.initrd.luks.devices."luks-55080c20-1b50-4a47-a99c-78db67482bc7".device =
-    "/dev/disk/by-uuid/55080c20-1b50-4a47-a99c-78db67482bc7";
+  boot.initrd.luks.devices."luks-55080c20-1b50-4a47-a99c-78db67482bc7" = {
+    device = "/dev/disk/by-uuid/55080c20-1b50-4a47-a99c-78db67482bc7";
+    # Pass TRIM through to the SSD so fstrim.timer reaches the root filesystem.
+    allowDiscards = true;
+  };
 
   fileSystems."/boot" = {
     device = "/dev/disk/by-uuid/6D4D-AB1A";
