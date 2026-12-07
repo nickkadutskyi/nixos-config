@@ -15,6 +15,8 @@
 #    local nixos-config checkout when that has uncommitted changes, is ahead of
 #    the lock, or has diverged from it. A checkout behind the lock is not used:
 #    that would undo changes already in the lock.
+# 3. Shows what changes against the running system (`nvd diff`), then sets the
+#    system profile and activates it, like darwin-rebuild or nixos-rebuild.
 #
 # Both checkouts are looked up in ~/Developer, then in ~/.config, where the
 # NixOS machines keep them.
@@ -223,18 +225,49 @@ pkgs.writeShellScriptBin "switch"
       say "no local nixos-config checkout, using the lock"
     fi
 
-    # 3. Build and switch.
-    CMD=(${
-      if pkgs.stdenv.hostPlatform.isDarwin then "nix run nix-darwin -- switch" else "nixos-rebuild switch"
-    } --flake "$NIXOS_CONFIG_PRIVATE" "''${OVERRIDE[@]}")
-    # Without sudo, ask for it only now, to activate. -H gives root its own
-    # HOME, which Nix wants; the absolute path doesn't depend on sudo's PATH.
-    if [ "$IS_ROOT" -eq 0 ]; then
-      CMD=(sudo -H "$(command -v "''${CMD[0]}")" "''${CMD[@]:1}")
-    fi
+    # 3. Build as the calling user, show what changes, then activate as root:
+    #    the same steps `darwin-rebuild switch` and `nixos-rebuild switch` take,
+    #    but only with code from the lock. (`nix run nix-darwin` would fetch
+    #    darwin-rebuild from nix-darwin's master branch and run it as root.)
+    HOST=${
+      if pkgs.stdenv.hostPlatform.isDarwin then
+        "$(/usr/sbin/scutil --get LocalHostName)"
+      else
+        "$(</proc/sys/kernel/hostname)"
+    }
+    TARGET="$NIXOS_CONFIG_PRIVATE#${
+      if pkgs.stdenv.hostPlatform.isDarwin then
+        "darwinConfigurations.$HOST.system"
+      else
+        "nixosConfigurations.$HOST.config.system.build.toplevel"
+    }"
+    # Absolute paths, so they don't depend on sudo's PATH.
+    NIX=$(command -v nix)
+    NIX_ENV=$(command -v nix-env)
+
+    # Without sudo, asks for it only now, to activate. -H gives root its own
+    # HOME, which Nix wants.
+    as_root() {
+      if [ "$IS_ROOT" -eq 1 ]; then
+        "$@"
+      else
+        sudo -H "$@"
+      fi
+    }
+
     if [ "$DRY_RUN" -eq 1 ]; then
-      say "would run: ''${CMD[*]}"
+      say "would build $TARGET ''${OVERRIDE[*]}, show the diff and activate it"
       exit 0
     fi
-    "''${CMD[@]}"
+
+    say "building $TARGET..."
+    OUT=$(as_user "$NIX" build --no-link --print-out-paths "$TARGET" "''${OVERRIDE[@]}")
+    if [ -e /run/current-system ]; then
+      ${pkgs.nvd}/bin/nvd diff /run/current-system "$OUT" || warn "nvd diff failed, activating anyway"
+    fi
+    say "activating $OUT..."
+    as_root "$NIX_ENV" -p /nix/var/nix/profiles/system --set "$OUT"
+    as_root "$OUT"/${
+      if pkgs.stdenv.hostPlatform.isDarwin then "activate" else "bin/switch-to-configuration switch"
+    }
   ''
