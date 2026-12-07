@@ -68,7 +68,7 @@ let
 
   # Snippety's `snippety-helper "<name>"` placeholder runs this with the
   # command name as $1 and inserts what it prints.
-  runnerScript = pkgs.writeScript "snippety-helper-runner" ''
+  runnerScript = pkgs.writeScript "snippety-helper-runner" /* bash */ ''
     #!/bin/bash
     TIMEOUT=''${2:-${toString commandTimeout}}
     let numberOfIterations=TIMEOUT*5

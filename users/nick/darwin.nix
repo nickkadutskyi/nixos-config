@@ -68,7 +68,7 @@ in
 
   # Karabiner refuses to use a read-only symlinked karabiner.json ("cannot be saved safely"),
   # so copy it as a regular writable file instead. A differing file is backed up first.
-  home.activation.karabinerConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+  home.activation.karabinerConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] /* bash */ ''
     karabinerSrc=${./karabiner/karabiner.json}
     karabinerDst="${config.xdg.configHome}/karabiner/karabiner.json"
     if [ -L "$karabinerDst" ] || ! cmp -s "$karabinerSrc" "$karabinerDst"; then
@@ -84,7 +84,7 @@ in
   # Activation runs brew without XDG_CONFIG_HOME, so its tap trust lands in
   # ~/.homebrew/trust.json, while the shell reads $XDG_CONFIG_HOME/homebrew.
   # Link them directly: brew won't write through a symlink into /nix/store.
-  home.activation.homebrewTrust = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+  home.activation.homebrewTrust = lib.hm.dag.entryAfter [ "writeBoundary" ] /* bash */ ''
     trustDst="${config.xdg.configHome}/homebrew/trust.json"
     trustSrc="${homeDir}/.homebrew/trust.json"
     if [ "$(readlink "$trustDst")" != "$trustSrc" ]; then
