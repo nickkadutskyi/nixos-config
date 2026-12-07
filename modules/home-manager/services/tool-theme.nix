@@ -176,7 +176,7 @@ in
         };
       };
       description = "Configuration for tools that should have automatic theme switching.";
-      example = literalExpression ''
+      example = literalExpression /* nix */ ''
         {
           fzf = {
             mainConfigPath = ".config/fzf/fzfrc";

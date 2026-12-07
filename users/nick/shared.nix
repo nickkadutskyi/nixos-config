@@ -170,7 +170,7 @@ in
 
       else if isDarwin then
         let
-          iplSourceAddresses = pkgs.writeText "ipl-source-addresses.pl" ''
+          iplSourceAddresses = pkgs.writeText "ipl-source-addresses.pl" /* perl */ ''
             # Prints the source addresses the kernel picks for IPv4 and IPv6 traffic
             # out of the interface with the given index, one per line.
             use Socket qw(:all);
