@@ -383,18 +383,19 @@ in
         name = "caddy";
         restart_service = true;
       }
+      "ca-certificates"
       "ncurses"
       "dunglas/frankenphp/frankenphp"
       "opencode"
+      "xz"
     ];
     global.autoUpdate = false;
     onActivation = {
-      # Removes unlisted casks and brews.
-      cleanup = "zap";
-      # Updates Homebrew and all formulae. (taps are flake inputs so update them manually)
+      # Remove unlisted packages without zapping app data.
+      cleanup = "uninstall";
+      # Update Homebrew and taps through the flake lock, not during activation.
       autoUpdate = false;
-      # Upgrades outdated packages.
-      upgrade = false;
+      upgrade = true;
       extraFlags = [
         "--verbose"
         "--force"
