@@ -26,10 +26,10 @@ name as used in the flakes, e.g. `Nicks-MacBook-Air-2`.
    it. `init-age.sh` derives the machine's age keys from these two keys.
 2. **This repository:** add the machine:
    - `machines/<Hostname>.nix` (for NixOS also `machines/hardware/<Hostname>.nix`
-     from `nixos-generate-config`), importing `personal.nix`/`darwin-personal.nix`
-     or `nixos-personal.nix` like the other personal machines
+     from `nixos-generate-config`)
    - a `darwinConfigurations.<Hostname>` or `nixosConfigurations.<Hostname>`
-     entry in `flake.nix`
+     entry in `flake.nix` with `roles = [ "personal" ];`, which loads the
+     `personal.nix` and `<type>-personal.nix` files
    - its SSH public key (from the 1Password item) as `users/nick/ssh/<Hostname>.pub`
 3. **nixos-config-private:** add the same entry to its `flake.nix`, and any
    private files for the machine (see its README).
@@ -131,6 +131,7 @@ nixos-config.mkSystem "Nicks-MacBook-Air-0" {
   system = "aarch64-darwin";
   user = "nick";
   isDarwin = true;
+  roles = [ "personal" ];
   extraLayers = [ ./. ];
   extraSpecialArgs.privateInputs = inputs;
 }
@@ -150,8 +151,8 @@ These configurations can have:
   into `/machines/hardware/` directory and import them into your machine config.
 
 For each root, `mkSystem` loads `machines/<machine>.nix` if it exists. At least
-one root must provide this file. Shared machine and hardware files are loaded
-only through explicit `imports`.
+one root must provide this file. Hardware files are loaded only through
+explicit `imports`; role files load through `roles` (see below).
 
 **Systems** represent OS-level or architecture-level configurations located in `/systems`.
 These configurations can have:
@@ -185,6 +186,15 @@ only some machines need in a file the host file imports, such as
 
 Every root is loaded the same way, and the public root's files still
 participate when a private root has its own.
+
+## Roles
+
+`roles` lists what kind of machine a host is, such as `[ "personal" ]` or
+`[ "server" ]`. For each role, `mkSystem` loads `<role>.nix` and
+`<systemType>-<role>.nix` from `machines/`, `systems/` and `users/<user>/` of
+every root, each only if it exists. A role with no file anywhere fails
+evaluation, so a misspelled role doesn't silently load nothing. Host files may
+still import role files; each file loads once.
 
 ## Merging layers
 
