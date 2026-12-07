@@ -149,31 +149,49 @@
   # time it was, so it's already held at the moment of unplugging. Opening the
   # lid releases it; when it expires, logind suspends for the closed lid.
   # While it's held, suspend from SSH with `systemctl suspend -i`.
+  #
+  # It rechecks the lid and charger whenever acpid reports an event, at the
+  # end of the 30 seconds, and every minute in case an event was missed
+  # (such as across suspend). A missed unplug only makes the grace longer,
+  # because the grace starts when the script sees the charger is gone.
   systemd.services.lid-closed-unplug-grace = {
     description = "Stay awake 30 seconds after unplugging with the lid closed";
     wantedBy = [ "multi-user.target" ];
-    after = [ "systemd-logind.service" ];
+    requires = [ "acpid.service" ];
+    after = [
+      "systemd-logind.service"
+      "acpid.service"
+    ];
+    # acpi_listen ends when acpid stops, so restart along with it.
+    partOf = [ "acpid.service" ];
     path = [
       config.systemd.package
-      pkgs.gnugrep
+      pkgs.acpid
       pkgs.procps
     ];
     script = ''
+      exec {events}< <(acpi_listen)
       awake_until=0
+      on_ac=0
       hold=
       while true; do
-        now=$(date +%s)
-        if grep -q open /proc/acpi/button/lid/LID0/state; then
+        now=$EPOCHSECONDS
+        read -r _ lid < /proc/acpi/button/lid/LID0/state
+        read -r ac < /sys/class/power_supply/ADP1/online
+        if [ "$lid" = open ]; then
           awake_until=0
-        elif [ "$(cat /sys/class/power_supply/ADP1/online)" = 1 ]; then
+        elif [ "$ac" = 1 ] || [ "$on_ac" = 1 ]; then
+          # On the charger, or just unplugged: 30 seconds from now.
           awake_until=$((now + 30))
         fi
+        on_ac=$ac
         # systemd-inhibit exits if logind refuses the lock, such as while
         # still resuming from suspend; retry on the next pass.
         if [ -n "$hold" ] && ! kill -0 "$hold" 2>/dev/null; then
           echo "Suspend hold ended; retrying"
           hold=
         fi
+        timeout=60
         if [ "$now" -lt "$awake_until" ] && [ -z "$hold" ]; then
           echo "Lid closed on the charger: holding off suspend"
           systemd-inhibit --what=sleep:handle-lid-switch --mode=block \
@@ -181,6 +199,8 @@
             --why="Keep SSH up for 30 seconds after unplugging" \
             sleep infinity &
           hold=$!
+          # Check again soon in case logind refused it.
+          timeout=2
         elif [ "$now" -ge "$awake_until" ] && [ -n "$hold" ]; then
           echo "Releasing suspend hold"
           # systemd-inhibit exits 1 once its sleep is killed; don't let
@@ -188,8 +208,16 @@
           pkill -P "$hold" sleep || true
           wait "$hold" || true
           hold=
+        elif [ -n "$hold" ] && [ "$ac" = 0 ]; then
+          # Unplugged: wake up when the 30 seconds run out.
+          timeout=$((awake_until - now))
         fi
-        sleep 1
+        if read -r -t "$timeout" -u "$events" _; then
+          : # An ACPI event (lid, charger, keys): recheck now.
+        elif [ $? -le 128 ]; then
+          echo "acpi_listen ended"
+          exit 1
+        fi
       done
     '';
     serviceConfig = {
