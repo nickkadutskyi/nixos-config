@@ -80,23 +80,6 @@ in
     };
   };
 
-  nix = {
-    linux-builder = {
-      enable = false;
-      ephemeral = true;
-      maxJobs = 4;
-      config = {
-        virtualisation = {
-          darwin-builder = {
-            diskSize = 30 * 1024;
-            memorySize = 8 * 1024;
-          };
-          cores = 6;
-        };
-      };
-    };
-  };
-
   # File sharing without guest access (only logins, over the LAN or Tailscale),
   # and Internet Sharing off: it only ever shared Ethernet to a USB adapter for
   # setting up x2400, and when that adapter is plugged in it hands out DHCP
