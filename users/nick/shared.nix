@@ -83,7 +83,6 @@ in
     LC_ALL = "en_US.UTF-8";
     EDITOR = "nvim";
     VISUAL = "nvim";
-    GPG_TTY = "$(tty)";
     # Checks if any nerdfont is installed
     NERDFONT_ENABLED = lib.mkDefault (
       if lib.any (p: (p.meta.homepage or "") == "https://nerdfonts.com/") config.home.packages then "1" else "0"
@@ -401,6 +400,11 @@ in
   );
   programs.bash.initExtra = ''
     export STARSHIP_CONFIG="${config.xdg.configHome}/starship/bash.toml"
+    # Per interactive shell, not in sessionVariables, which are set once and
+    # inherited, so every later shell and process would get the first one's
+    # terminal.
+    GPG_TTY=$(tty)
+    export GPG_TTY
   '';
 
   programs.zsh = {
@@ -452,6 +456,8 @@ in
       ''
         ${builtins.readFile ./zsh/zshrc}
         export STARSHIP_CONFIG="${config.programs.starship.configPath}"
+        # See bash's initExtra above; zsh's $TTY saves running tty.
+        export GPG_TTY=$TTY
       '';
   };
 }
