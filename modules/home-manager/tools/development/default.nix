@@ -132,7 +132,8 @@ in
       pkgs.aws_ec2_instances
       pkgs.attic-push-devenv
       repo-signing
-    ];
+    ]
+    ++ optional isDarwin pkgs.uv;
 
     #---------------------------------------------------------------------
     # Programs
