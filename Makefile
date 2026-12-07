@@ -105,8 +105,12 @@ build:
 	else
 	  attr=nixosConfigurations.$$host.config.system.build.toplevel
 	fi
+	override=()
+	if [ -n "$(PRIVATE)" ]; then
+	$(public_override)
+	fi
 	echo "building $$attr from $(FLAKE)"
-	nix build --no-link --print-out-paths "path:$(FLAKE)#$$attr"
+	nix build --no-link --print-out-paths $${override[@]+"$${override[@]}"} "path:$(FLAKE)#$$attr"
 
 # Deploys the private checkout as it is, uncommitted changes included. The
 # host fetches the system from Attic; -t lets sudo ask for a password there
