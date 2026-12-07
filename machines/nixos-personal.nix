@@ -10,8 +10,6 @@
   ...
 }:
 {
-  imports = [ ./personal.nix ];
-
   nix = {
     package = pkgs.nixVersions.latest;
     extraOptions = ''

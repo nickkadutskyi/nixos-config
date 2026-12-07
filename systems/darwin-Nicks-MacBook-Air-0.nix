@@ -11,10 +11,6 @@
   ...
 }:
 {
-  imports = [
-    ./darwin.nix
-  ];
-
   users.users.${user} = {
     openssh.authorizedKeys.keys = [
       # Own key, so a session that hops here with this machine's forwarded

@@ -417,10 +417,8 @@ in
     };
     syntaxHighlighting = {
       enable = true;
-      highlighters = [
-        "main"
-        "brackets"
-      ];
+      # Home Manager adds "main" itself; brackets runs after it.
+      highlighters = lib.mkAfter [ "brackets" ];
     };
     plugins = [
       {

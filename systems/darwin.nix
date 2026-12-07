@@ -116,10 +116,6 @@ let
   };
 in
 {
-  imports = [
-    ./shared.nix
-  ];
-
   determinateNix = {
     # Enable Determinate Nix to handle your Nix configuration rather than nix-darwin
     enable = true;

@@ -59,7 +59,8 @@ in
   # ~/.ssh/pub/<key>.pub) and every other host sees just the machine keys.
   home.file.".ssh/pub".source = ./ssh;
   programs.ssh = {
-    includes = [ "conf.d/*" ];
+    # First, so these hosts win over Rex's includes: ssh keeps the first value.
+    includes = lib.mkBefore [ "conf.d/*" ];
     settings = {
       # Has to come first to set IdentityAgent. Over SSH (SSH_CONNECTION) use
       # the forwarded agent instead of this machine's 1Password, which would

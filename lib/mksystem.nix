@@ -69,27 +69,19 @@ let
     ) rs;
   roleFiles = roleFilesFor roles;
 
-  # files wrapped in depth levels of imports. The module system loads a file
-  # once, at its shallowest import, and that depth sets its place in the merge
-  # order of lists and text. Loading baselines and roles deeper than host files
-  # usually import them keeps a file a host already imports in its place.
-  # No depth gives priority; use mkDefault/mkForce for that.
-  nested = depth: files: if depth == 0 then files else [ { imports = nested (depth - 1) files; } ];
-
-  # The files a directory contributes across all layers: each layer's host
-  # file (or, without one, its darwin.nix/nixos.nix, else shared.nix), then
-  # every layer's baselines and role files, nested like the usual import
-  # chain: host file, darwin.nix/nixos.nix, shared.nix, role files.
+  # The files a directory contributes in each layer, in layer order: the host
+  # file, darwin.nix/nixos.nix, shared.nix, then the role files. This order
+  # only sets the order of merged lists and text; it gives no priority, so use
+  # mkDefault/mkForce for that.
   fromLayers =
     dir:
-    let
-      locs = map (root: root + "/${dir}") layers;
-      entry = loc: lib.take 1 (hostFile loc ++ typeFile loc ++ sharedFile loc);
-    in
-    lib.concatMap entry locs
-    ++ nested 1 (lib.concatMap typeFile locs)
-    ++ nested 2 (lib.concatMap sharedFile locs)
-    ++ nested 3 (lib.concatMap roleFiles locs);
+    lib.concatMap (
+      root:
+      let
+        loc = root + "/${dir}";
+      in
+      hostFile loc ++ typeFile loc ++ sharedFile loc ++ roleFiles loc
+    ) layers;
 
   # Roles without a file in any layer, so a misspelled role fails instead of
   # loading nothing.
@@ -105,7 +97,7 @@ let
   # Machine specific configuration, equivalent to
   # NixOS configuration.nix and hardware-configuration.nix
   machineFiles = existing (map (root: root + "/machines/${machine}.nix") layers);
-  machineConfigs = machineFiles ++ nested 3 (lib.concatMap (root: roleFiles (root + "/machines")) layers);
+  machineConfigs = machineFiles ++ lib.concatMap (root: roleFiles (root + "/machines")) layers;
 
   # OS configuration
   systemConfigs = fromLayers "systems";
