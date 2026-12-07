@@ -174,6 +174,7 @@
       awake_until=0
       on_ac=0
       hold=
+      held_at=0
       while true; do
         now=$EPOCHSECONDS
         read -r _ lid < /proc/acpi/button/lid/LID0/state
@@ -199,8 +200,7 @@
             --why="Keep SSH up for 30 seconds after unplugging" \
             sleep infinity &
           hold=$!
-          # Check again soon in case logind refused it.
-          timeout=2
+          held_at=$now
         elif [ "$now" -ge "$awake_until" ] && [ -n "$hold" ]; then
           echo "Releasing suspend hold"
           # systemd-inhibit exits 1 once its sleep is killed; don't let
@@ -211,6 +211,12 @@
         elif [ -n "$hold" ] && [ "$ac" = 0 ]; then
           # Unplugged: wake up when the 30 seconds run out.
           timeout=$((awake_until - now))
+        fi
+        # logind refuses the lock until a resume has finished, and other
+        # ACPI events arrive meanwhile, so recheck a new hold every 2
+        # seconds for 10 seconds.
+        if [ -n "$hold" ] && [ "$now" -lt $((held_at + 10)) ] && [ "$timeout" -gt 2 ]; then
+          timeout=2
         fi
         if read -r -t "$timeout" -u "$events" _; then
           : # An ACPI event (lid, charger, keys): recheck now.
@@ -231,24 +237,54 @@
   services.udev.extraRules = ''
     ACTION=="add", SUBSYSTEM=="platform", KERNEL=="ACPI0003:00", ATTR{power/wakeup}="enabled"
   '';
+  # acpi_listen for lid-closed-unplug-grace.
+  services.acpid.enable = true;
   # GNOME keeps the only display on with the lid closed, so on the charger the
-  # backlight (and the Apple logo, which it lights) stays on. Turn it off on
-  # lid close and back on when it opens, like macOS. This powers the panel
-  # off with bl_power (4 = off, 0 = on) instead of zeroing brightness, so
-  # GNOME's brightness level stays as is and a repeated close event can't
-  # leave the screen black.
-  services.acpid = {
-    enable = true;
-    lidEventCommands = # bash
-      ''
-        export PATH=$PATH:/run/current-system/sw/bin
-        bl=/sys/class/backlight/intel_backlight
-        if grep -q closed /proc/acpi/button/lid/LID0/state; then
-          echo 4 > $bl/bl_power
-        else
-          echo 0 > $bl/bl_power
+  # backlight (and the Apple logo, which it lights) stays on. Turn the display
+  # off when the lid closes and on when it opens, like macOS. GNOME also turns
+  # it back on by itself, such as when the charger is plugged in or out and
+  # on resume, so turn it off again whenever that happens with the lid
+  # closed. Mutter reports display power changes and UPower the lid.
+  systemd.user.services.lid-closed-screen-off = {
+    description = "Keep the display off while the lid is closed";
+    wantedBy = [ "graphical-session.target" ];
+    partOf = [ "graphical-session.target" ];
+    after = [ "graphical-session.target" ];
+    unitConfig.ConditionUser = "nick";
+    path = [
+      config.systemd.package
+      pkgs.glib
+    ];
+    script = ''
+      mutter=(org.gnome.Mutter.DisplayConfig /org/gnome/Mutter/DisplayConfig
+        org.gnome.Mutter.DisplayConfig PowerSaveMode)
+      was_closed=
+      check() {
+        if [ "$(busctl get-property org.freedesktop.UPower \
+          /org/freedesktop/UPower org.freedesktop.UPower LidIsClosed)" = "b true" ]; then
+          # 3 = off
+          if [ "$(busctl --user get-property "''${mutter[@]}")" != "i 3" ]; then
+            busctl --user set-property "''${mutter[@]}" i 3
+          fi
+          was_closed=1
+        elif [ -n "$was_closed" ]; then
+          busctl --user set-property "''${mutter[@]}" i 0
+          was_closed=
         fi
-      '';
+      }
+      check
+      {
+        gdbus monitor --system --dest org.freedesktop.UPower \
+          --object-path /org/freedesktop/UPower &
+        gdbus monitor --session --dest org.gnome.Mutter.DisplayConfig \
+          --object-path /org/gnome/Mutter/DisplayConfig
+      } | while read -r _; do check; done
+    '';
+    # Such as when GNOME Shell restarts.
+    serviceConfig = {
+      Restart = "always";
+      RestartSec = "2s";
+    };
   };
   # Turn the screen off after 2 minutes idle on battery and 10 on the charger,
   # like macOS on mba0. GNOME has one delay for both, so this sets it whenever
