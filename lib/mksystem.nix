@@ -37,30 +37,43 @@ let
   # merging. Use mkDefault/mkForce for priority and mkBefore/mkAfter for order.
   layers = [ ../. ] ++ extraLayers;
 
-  # The most specific existing file in loc, as a list with zero or one items.
-  # Selection order: by architecture and machine, by system type and machine,
-  # by system type, shared. The selected entry must import any less specific
-  # files it needs; they are not loaded automatically. No match contributes [].
-  mkConfPath =
-    {
-      loc,
-      shared ? "shared.nix",
-    }:
-    let
-      candidates = [
-        # e.g. aarch64-darwin-Nicks-MacBook-Air-0.nix
-        (loc + "/${system}-${machine}.nix")
-        # e.g. darwin-Nicks-MacBook-Air-0.nix
-        (loc + "/${systemType}-${machine}.nix")
-        # e.g. darwin.nix or nixos.nix
-        (loc + "/${systemType}.nix")
-        (loc + "/${shared}")
-      ];
-    in
-    lib.take 1 (builtins.filter builtins.pathExists candidates);
+  existing = builtins.filter builtins.pathExists;
 
-  # The files a directory contributes across all layers, in layer order.
-  fromLayers = dir: lib.concatMap (root: mkConfPath { loc = root + "/${dir}"; }) layers;
+  # The most specific host file in loc, as a list with zero or one items:
+  # e.g. aarch64-darwin-Nicks-MacBook-Air-0.nix, else darwin-Nicks-MacBook-Air-0.nix.
+  hostFile =
+    loc:
+    lib.take 1 (existing [
+      (loc + "/${system}-${machine}.nix")
+      (loc + "/${systemType}-${machine}.nix")
+    ]);
+
+  # The baselines in loc, loaded on every host when they exist. A host file
+  # doesn't need to import them.
+  typeFile = loc: existing [ (loc + "/${systemType}.nix") ];
+  sharedFile = loc: existing [ (loc + "/shared.nix") ];
+
+  # The files a directory contributes across all layers: each layer's host
+  # file (or, without one, its darwin.nix/nixos.nix, else shared.nix), then
+  # one module that imports every layer's baselines.
+  #
+  # The module system loads a file once, at its shallowest import, and that
+  # sets its place in the merge order of lists and text. So that a baseline a
+  # host file already imports keeps its place, the module nests them like the
+  # usual import chain: host file, then darwin.nix/nixos.nix, then shared.nix.
+  # No position gives priority; use mkDefault/mkForce for that.
+  fromLayers =
+    dir:
+    let
+      locs = map (root: root + "/${dir}") layers;
+      entry = loc: lib.take 1 (hostFile loc ++ typeFile loc ++ sharedFile loc);
+    in
+    lib.concatMap entry locs
+    ++ [
+      {
+        imports = lib.concatMap typeFile locs ++ [ { imports = lib.concatMap sharedFile locs; } ];
+      }
+    ];
 
   # Machine specific configuration, equivalent to
   # NixOS configuration.nix and hardware-configuration.nix
