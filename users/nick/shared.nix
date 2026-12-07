@@ -168,38 +168,70 @@ in
         ''
 
       else if isDarwin then
+        let
+          iplSourceAddresses = pkgs.writeText "ipl-source-addresses.pl" ''
+            # Prints the source addresses the kernel picks for IPv4 and IPv6 traffic
+            # out of the interface with the given index, one per line.
+            use Socket qw(:all);
+            my $idx = shift;
+            my ($s, $t);
+            if (socket($s, AF_INET, SOCK_DGRAM, 0)
+              && setsockopt($s, IPPROTO_IP, 25, pack("i", $idx)) # IP_BOUND_IF
+              && connect($s, pack_sockaddr_in(53, inet_aton("1.1.1.1")))) {
+              print inet_ntoa((unpack_sockaddr_in(getsockname($s)))[1]), "\n";
+            }
+            my (undef, $ai) = getaddrinfo("2606:4700:4700::1111", "53", { socktype => SOCK_DGRAM, flags => AI_NUMERICHOST });
+            if (socket($t, AF_INET6, SOCK_DGRAM, 0)
+              && setsockopt($t, IPPROTO_IPV6, 125, pack("i", $idx)) # IPV6_BOUND_IF
+              && connect($t, $ai->{addr})) {
+              print +(getnameinfo(getsockname($t), NI_NUMERICHOST))[1], "\n";
+            }
+          '';
+        in
+        # Same listing as on Linux; macOS has no `ip route get`, so a Perl
+        # helper asks the kernel which source address each interface uses.
         # bash
         ''
-          DEFAULT_IF=$(route -n get default | awk '/interface:/ {print $2}')
-          ifconfig -a | awk -v def="$DEFAULT_IF" '
-            /^[a-z]+[0-9]+:/ {
-              if (NR > 1 && length(ip) > 0) {
-                state = (act == 1) ? "\033[1;32mUP\033[0m" : "\033[1;31mDOWN\033[0m";
-                if (iface == def) {
-                  printf "\033[1;33m%-10s\033[0m %-8s \033[1;35m%s\033[0m  ← default\n", iface, state, ip;
-                } else {
-                  printf "\033[1;36m%-10s\033[0m %-8s \033[1;35m%s\033[0m\n", iface, state, ip;
-                }
+          DEFAULT_IF=$(route -n get default 2>/dev/null | awk '/interface:/ {print $2}'); \
+          ifconfig -a -v | awk -v def="$DEFAULT_IF" -v helper="${iplSourceAddresses}" '
+            function show(   cmd, line, a, k, n, p, s, act) {
+              if (n4 + n6 == 0) return
+              delete act
+              if (idx != "") {
+                cmd = "/usr/bin/perl " helper " " idx
+                while ((cmd | getline line) > 0) act[line] = 1
+                close(cmd)
               }
-              iface = substr($1, 1, length($1)-1);
-              ip = "";
-              act = 0;
+              n = 0
+              # Active IPv4 first, then the other IPv4, then IPv6 the same way.
+              for (k = 1; k <= n4; k++) if (v4[k] in act) list[++n] = v4[k]
+              for (k = 1; k <= n4; k++) if (!(v4[k] in act)) list[++n] = v4[k]
+              for (k = 1; k <= n6; k++) if (v6[k] in act) list[++n] = v6[k]
+              for (k = 1; k <= n6; k++) if (!(v6[k] in act)) list[++n] = v6[k]
+              s = up ? green "UP" r "  " : red "DOWN" r
+              for (k = 1; k <= n; k++) {
+                a = list[k]
+                p = (a in act) ? purp a r " " green "●" r : dim a r
+                if (k == 1) printf "%s%-10s%s  %-4s  %s", cyan, iface, r, s, p
+                else printf "%18s%s", "", p
+                if (k == 1 && iface == def) printf "  %s← default%s", yel, r
+                printf "\n"
+              }
+            }
+            BEGIN {
+              c = "\033["; r = c "0m"; cyan = c "1;36m"; green = c "1;32m"; red = c "1;31m"
+              purp = c "1;35m"; yel = c "1;33m"; dim = c "2m"
+            }
+            /^[a-z]+[0-9]*:/ {
+              show()
+              iface = substr($1, 1, length($1) - 1); idx = ""; up = 0; n4 = 0; n6 = 0
+              for (i = 2; i < NF; i++) if ($i == "index") idx = $(i + 1)
               next
             }
-            /status: active/ { act = 1; next }
-            /inet / && $2 !~ /^127\./ {
-              if (ip == "") ip = $2;
-            }
-            END {
-              if (length(ip) > 0) {
-                state = (act == 1) ? "\033[1;32mUP\033[0m" : "\033[1;31mDOWN\033[0m";
-                if (iface == def) {
-                  printf "\033[1;33m%-10s\033[0m %-8s \033[1;35m%s\033[0m  ← default\n", iface, state, ip;
-                } else {
-                  printf "\033[1;36m%-10s\033[0m %-8s \033[1;35m%s\033[0m\n", iface, state, ip;
-                }
-              }
-            }
+            /status: active/ { up = 1 }
+            $1 == "inet" && $2 !~ /^127\./ { v4[++n4] = $2 }
+            $1 == "inet6" && $2 !~ /%/ && $2 != "::1" { v6[++n6] = $2 }
+            END { show() }
           '
         ''
       else
