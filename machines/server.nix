@@ -61,12 +61,6 @@
   # Define your hostname.
   networking.hostName = machine;
 
-  # Enables wireless support via wpa_supplicant.
-  networking.wireless = {
-    enable = true;
-    userControlled = true;
-  }; # using wpa_supplicant.conf
-
   # Set your time zone.
   time.timeZone = "America/Los_Angeles";
 
@@ -83,15 +77,7 @@
   # Define a user account. Don't forget to set a password with ‘passwd’.
   users.mutableUsers = false;
 
-  # Manage fonts. We pull these from a secret directory since most of these
-  # fonts require a purchase.
-  fonts = {
-    fontDir.enable = true;
-
-    packages = [
-      pkgs.jetbrains-mono
-    ];
-  };
+  fonts.fontconfig.enable = false;
 
   # Enable touchpad support (enabled default in most desktopManager).
   # services.libinput.enable = true;
@@ -109,10 +95,7 @@
 
   # List packages installed in system profile. To search, run:
   # $ nix search wget
-  environment.systemPackages = with pkgs; [
-    gnumake
-    xclip
-  ];
+  environment.systemPackages = [ pkgs.gnumake ];
 
   # Some programs need SUID wrappers, can be configured further or are
   # started in user sessions.

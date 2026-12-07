@@ -45,7 +45,6 @@ in
     pkgs.nixd # Nix language server
     # Reformats shell script
     pkgs.shfmt
-    pkgs.xclip
 
     # ----------------------------------------------------------------
     # Other Packages
@@ -62,8 +61,6 @@ in
     pkgs.fzf
     pkgs.google-cloud-sdk
     pkgs.jq # Parses JSON
-    # Provides Nerd fonts for icons support
-    pkgs.nerd-fonts.jetbrains-mono
     # Manages secrets
     pkgs.sops
     # Creates age encrypted file from ssh key
@@ -88,8 +85,9 @@ in
     VISUAL = "nvim";
     GPG_TTY = "$(tty)";
     # Checks if any nerdfont is installed
-    NERDFONT_ENABLED =
-      if (lib.lists.any (p: (p.meta.homepage or "") == "https://nerdfonts.com/") config.home.packages) then "1" else "0";
+    NERDFONT_ENABLED = lib.mkDefault (
+      if lib.any (p: (p.meta.homepage or "") == "https://nerdfonts.com/") config.home.packages then "1" else "0"
+    );
     STARSHIP_LOG = "error";
     ZSH_TAB_TITLE_PREFIX = "$([ $SSH_CONNECTION ] && echo \"[$USER@$HOST]\") ";
     HISTORY_SUBSTRING_SEARCH_HIGHLIGHT_FOUND = "fg=blue,bg=white,bold";
@@ -241,16 +239,7 @@ in
       else
         "echo 'Unsupported OS'";
     ips = "echo \"IPv4: $(ip4)\nIPv6: $(ip6)\n$(ipl)\"";
-  }
-  // (
-    if isLinux then
-      {
-        pbcopy = "xclip";
-        pbpaste = "xclip -o";
-      }
-    else
-      { }
-  );
+  };
 
   xdg.configFile = {
     "fzf/light.fzfrc".text = builtins.readFile ./fzf/light.fzfrc;
