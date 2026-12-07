@@ -183,13 +183,19 @@
           hold=$!
         elif [ "$now" -ge "$awake_until" ] && [ -n "$hold" ]; then
           echo "Releasing suspend hold"
-          pkill -P "$hold" sleep
-          wait "$hold"
+          # systemd-inhibit exits 1 once its sleep is killed; don't let
+          # that (or a hold that already ended) stop the script under set -e.
+          pkill -P "$hold" sleep || true
+          wait "$hold" || true
           hold=
         fi
         sleep 1
       done
     '';
+    serviceConfig = {
+      Restart = "on-failure";
+      RestartSec = "2s";
+    };
   };
   # Wake from suspend when the charger is plugged in (ADP1 in
   # /proc/acpi/wakeup, disabled by default), so a closed Air that slept on
@@ -199,20 +205,20 @@
   '';
   # GNOME keeps the only display on with the lid closed, so on the charger the
   # backlight (and the Apple logo, which it lights) stays on. Turn it off on
-  # lid close and restore it on open, like macOS.
+  # lid close and back on when it opens, like macOS. This powers the panel
+  # off with bl_power (4 = off, 0 = on) instead of zeroing brightness, so
+  # GNOME's brightness level stays as is and a repeated close event can't
+  # leave the screen black.
   services.acpid = {
     enable = true;
     lidEventCommands = # bash
       ''
         export PATH=$PATH:/run/current-system/sw/bin
         bl=/sys/class/backlight/intel_backlight
-        saved=/run/lid-closed-brightness
         if grep -q closed /proc/acpi/button/lid/LID0/state; then
-          cat $bl/brightness > $saved
-          echo 0 > $bl/brightness
-        elif [ -f $saved ]; then
-          cat $saved > $bl/brightness
-          rm $saved
+          echo 4 > $bl/bl_power
+        else
+          echo 0 > $bl/bl_power
         fi
       '';
   };
