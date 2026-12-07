@@ -5,7 +5,9 @@
 #   make deploy                                build x2400 on mba1, push to Attic,
 #                                              switch it
 #   make deploy HOST=<ssh alias> NAME=<nixosConfiguration>   the same for
-#                                              another NixOS host
+#                                              another NixOS host; stops when
+#                                              HOST's hostname isn't NAME
+#                                              unless FORCE=1
 #   make x2400/deploy                          `deploy` for x2400, whatever HOST
 #                                              and NAME say (BUILDER still works)
 #
@@ -42,6 +44,8 @@ NAME ?= $(X2400)
 SYSTEM = path:$(PRIVATE)\#nixosConfigurations.$(NAME).config.system.build.toplevel
 # x86_64-linux machine that builds the system, so the host keeps serving.
 BUILDER ?= mba1
+# Non-empty: deploy NAME to HOST even when HOST's hostname is something else.
+FORCE ?=
 NIXADDR ?=
 
 # x2400's SSH host keys, in its 1Password vault. The host key also decrypts
@@ -106,8 +110,17 @@ build:
 
 # Deploys the private checkout as it is, uncommitted changes included. The
 # host fetches the system from Attic; -t lets sudo ask for a password there
-# (x2400 doesn't).
+# (x2400 doesn't). Each nixosConfiguration is named after its host's
+# hostname, so a mismatch means HOST was set without NAME (or the reverse).
 deploy: require-private
+	remote=$$(ssh $(HOST) hostname)
+	if [ "$$remote" != "$(NAME)" ]; then
+	  if [ -z "$(FORCE)" ]; then
+	    echo "$(HOST) is $$remote, not $(NAME): set NAME=$$remote, or FORCE=1 to deploy $(NAME) to it anyway" >&2
+	    exit 1
+	  fi
+	  echo "FORCE: deploying $(NAME) to $(HOST) ($$remote)"
+	fi
 	$(build_system)
 	# A host that builds for itself (BUILDER=$(HOST), e.g. x2400 with mba1
 	# away) needs no push: the system is already there, and on x2400
