@@ -387,10 +387,8 @@
   users.users."nick" = {
     isNormalUser = true;
     description = "Nick Kadutskyi";
-    extraGroups = [
-      "networkmanager"
-      "wheel"
-    ];
+    # wheel comes from systems/nixos.nix.
+    extraGroups = [ "networkmanager" ];
     packages = with pkgs; [
       #  thunderbird
     ];
@@ -407,7 +405,6 @@
   environment.systemPackages = with pkgs; [
     #  vim # Do not forget to add an editor to edit configuration.nix! The Nano editor is also installed by default.
     #  wget
-    neovim
     git
     jujutsu
     xclip
@@ -422,18 +419,6 @@
   #   enable = true;
   #   enableSSHSupport = true;
   # };
-
-  # List services that you want to enable:
-
-  # Enable the OpenSSH daemon, keys only.
-  services.openssh = {
-    enable = true;
-    settings = {
-      PasswordAuthentication = false;
-      KbdInteractiveAuthentication = false;
-      PermitRootLogin = "no";
-    };
-  };
 
   # Open ports in the firewall.
   # networking.firewall.allowedTCPPorts = [ ... ];

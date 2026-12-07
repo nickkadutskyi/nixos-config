@@ -76,6 +76,7 @@
 
   # Define a user account. Don't forget to set a password with ‘passwd’.
   users.mutableUsers = false;
+  users.users.${user}.hashedPasswordFile = config.sops.secrets."nick/hashed_password".path;
 
   fonts.fontconfig.enable = false;
 
@@ -104,13 +105,6 @@
   #   enable = true;
   #   enableSSHSupport = true;
   # };
-
-  # Enable the OpenSSH daemon.
-  services.openssh.enable = true;
-  services.openssh.settings.PasswordAuthentication = false;
-  # PAM already denies every password here; this stops offering the method.
-  services.openssh.settings.KbdInteractiveAuthentication = false;
-  services.openssh.settings.PermitRootLogin = "no";
 
   # Open ports in the firewall.
   # networking.firewall.allowedTCPPorts = [ ... ];

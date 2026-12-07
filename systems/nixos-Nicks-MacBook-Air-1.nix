@@ -12,7 +12,7 @@
 }:
 {
   imports = [
-    ./shared.nix
+    ./nixos.nix
     ./nixos-personal.nix
   ];
 }
