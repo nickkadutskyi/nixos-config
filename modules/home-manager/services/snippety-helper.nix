@@ -101,7 +101,7 @@ in
     commands = mkOption {
       type = types.attrsOf types.path;
       default = { };
-      example = literalExpression ''{ address = ./address.sh; }'';
+      example = literalExpression "{ address = ./address.sh; }";
       description = ''
         Executables Snippety may run outside its sandbox, by name. A snippet
         runs one with `snippety-helper "<name>"`. They run with the helper's

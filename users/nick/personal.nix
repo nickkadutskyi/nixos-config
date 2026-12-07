@@ -73,9 +73,7 @@ in
         IdentitiesOnly = true;
         # This machine's key, then the others': a forwarded agent holds the key
         # of the machine it comes from, and ssh skips keys the agent lacks.
-        IdentityFile = map (m: "${homeDir}/.ssh/pub/${m}.pub") (
-          [ machine ] ++ lib.remove machine (lib.attrNames rexLabels)
-        );
+        IdentityFile = map (m: "${homeDir}/.ssh/pub/${m}.pub") ([ machine ] ++ lib.remove machine (lib.attrNames rexLabels));
         IdentityAgent =
           if isDarwin then
             "${homeDir}/Library/Group\\ Containers/2BUA8C4S2C.com.1password/t/agent.sock"
