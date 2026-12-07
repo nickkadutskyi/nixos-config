@@ -800,20 +800,21 @@ in
         # Backup original config if not already done
         if [ -f "${httpdConfPath}" ] && [ ! -L "${httpdConfPath}" ] && [ ! -f "${httpdConfBackup}" ]; then
           echo "Backing up original httpd.conf to ${httpdConfBackup}"
-          sudo cp "${httpdConfPath}" "${httpdConfBackup}"
+          cp "${httpdConfPath}" "${httpdConfBackup}"
         fi
 
-        # Remove existing file/symlink and create new symlink
-        if [ -f "${httpdConfPath}" ] || [ -L "${httpdConfPath}" ]; then
-          sudo rm "${httpdConfPath}"
+        # Restart only for a new config or when Apache isn't loaded, and keep
+        # the old config if the new one doesn't parse.
+        if [ "$(readlink "${httpdConfPath}")" != "${httpdConf}" ] \
+          || ! launchctl print system/org.apache.httpd >/dev/null 2>&1; then
+          if /usr/sbin/httpd -t -f "${httpdConf}"; then
+            ln -sfn "${httpdConf}" "${httpdConfPath}"
+            echo "Restarting Apache..."
+            apachectl restart || true
+          else
+            echo "error: ${httpdConf} doesn't parse; Apache keeps its current config" >&2
+          fi
         fi
-
-        echo "Linking nix-darwin generated httpd.conf"
-        sudo ln -sf "${httpdConf}" "${httpdConfPath}"
-
-        # Restart Apache
-        echo "Restarting Apache..."
-        sudo apachectl restart || true
       '';
   };
 }
