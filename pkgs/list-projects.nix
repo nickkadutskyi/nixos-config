@@ -1,6 +1,6 @@
 { pkgs, ... }:
 # Prints the path of every project, one per line. Used by select-project
-# (prd, prot) and by the attic-push-devenv launchd agent on the Mac mini.
+# (prd) and by the attic-push-devenv launchd agent on the Mac mini.
 pkgs.writeShellScriptBin "list-projects"
   # bash
   ''

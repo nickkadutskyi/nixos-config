@@ -256,8 +256,6 @@ in
     "zsh/zsh-theme-light".text = builtins.readFile ./zsh/zsh-theme-light;
     "zsh/zsh-theme-dark".text = builtins.readFile ./zsh/zsh-theme-dark;
     "tmux/tmux.conf".text = builtins.readFile ./tmux/tmux.conf;
-    "tmux/tmux-light.conf".text = builtins.readFile ./tmux/tmux-light.conf;
-    "tmux/tmux-dark.conf".text = builtins.readFile ./tmux/tmux-dark.conf;
     "vim/vimrc".source = ../../modules/home-manager/tools/development/vim/vimrc;
   };
 

@@ -6,7 +6,6 @@ in
 pkgs.writeShellScriptBin "select-project"
   # bash
   ''
-    TMUX_BIN=${pkgs.tmux}/bin/tmux
     FZF=${pkgs.fzf}/bin/fzf
     # XARGS=${pkgs.findutils}/bin/xargs
     SED=${pkgs.gnused}/bin/sed
@@ -16,7 +15,6 @@ pkgs.writeShellScriptBin "select-project"
     # Parse arguments
     FETCH_REMOTES=false
     SHOW_GIT_INFO=false
-    SHOW_TMUX_INFO=false
     QUERY=""
     while [[ $# -gt 0 ]]; do
       case $1 in
@@ -33,10 +31,6 @@ pkgs.writeShellScriptBin "select-project"
           FETCH_REMOTES=true
           shift
           ;;
-        -t)
-          SHOW_TMUX_INFO=true
-          shift
-          ;;
         *)
           QUERY="$1"
           shift
@@ -44,34 +38,10 @@ pkgs.writeShellScriptBin "select-project"
       esac
     done
 
-    sessions=""
-    if [[ "$SHOW_TMUX_INFO" == true ]]; then
-      sessions=$($TMUX_BIN list-sessions -F "#{session_name}" 2>/dev/null)
-    fi
-
     projects=$(${list-projects}/bin/list-projects)
     project_options=()
     while read -r project_path; do
       project_path="''${project_path%/}"
-      project_name=''${project_path##*/}
-      project_name=''${project_name//[:,. ]/_}
-      dir=''${project_path%/*}
-      project_code=''${dir##*/}
-      project_code=''${project_code#"''${project_code%%[!0]*}"}
-      temp=''${dir%/*}
-      account_code=''${temp##*/}
-
-      session_name="$project_name"
-
-      has_session=false
-      if [[ "$SHOW_TMUX_INFO" == true ]]; then
-        while read -r session; do
-          if [[ "$session" == "$session_name" ]]; then
-            has_session=true
-            break
-          fi
-        done <<<"$sessions"
-      fi
 
       # Check for VCS status (prioritize JJ over Git)
       vcs_info=""
@@ -131,15 +101,11 @@ pkgs.writeShellScriptBin "select-project"
 
       # A tab separates the path from the info so it can be cut off after
       # selection; --tabstop=1 renders it as a single space.
-      if [[ "$has_session" == true && "$SHOW_TMUX_INFO" == true ]]; then
-        project_options+=("$display_path"$'\t'"⧉ $session_name  $vcs_info")
-      else
-        project_options+=("$display_path"$'\t'"$vcs_info")
-      fi
+      project_options+=("$display_path"$'\t'"$vcs_info")
     done <<<"$projects"
 
     selected_project_path="$(printf "%s\n" "''${project_options[@]}" |
-      FZF_DEFAULT_OPTS_FILE=${confDir}/fzf/fzfrc $FZF -1 --tabstop=1 --bind """ctrl-p:become(echo p {})""" --bind """ctrl-t:become(echo t {})""" --bind """ctrl-d:become(echo d {})""" -q "$QUERY" | $SED 's/\t.*$//' | $SED "s|^\(. \)\?~/|\1$HOME/|")"
+      FZF_DEFAULT_OPTS_FILE=${confDir}/fzf/fzfrc $FZF -1 --tabstop=1 --bind """ctrl-p:become(echo p {})""" -q "$QUERY" | $SED 's/\t.*$//' | $SED "s|^\(p \)\?~/|\1$HOME/|")"
 
     if [[ -n "$selected_project_path" ]]; then
       echo $selected_project_path
