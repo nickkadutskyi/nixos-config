@@ -67,6 +67,9 @@
     ];
     network = {
       enable = true;
+      # Drop the initrd's DHCP address at switch-root, so ens9 doesn't keep it
+      # next to NetworkManager's lease after boot.
+      flushBeforeStage2 = true;
       ssh = {
         enable = true;
         port = 2221;
