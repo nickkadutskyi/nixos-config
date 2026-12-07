@@ -9,6 +9,16 @@
   inputs,
   ...
 }:
+let
+  syncPanelBacklight = pkgs.writeShellScript "sync-panel-backlight" ''
+    read -r _ lid_state < /proc/acpi/button/lid/LID/state || exit 1
+    # Change the backlight power without losing the selected brightness.
+    case "$lid_state" in
+      closed) printf '4\n' > /sys/class/backlight/intel_backlight/bl_power ;;
+      open) printf '0\n' > /sys/class/backlight/intel_backlight/bl_power ;;
+    esac
+  '';
+in
 {
   imports = [
     ./hardware/Server-ThinkPad-x240-0.nix
@@ -32,9 +42,6 @@
   # entered. Wait for it indefinitely instead of failing into emergency mode
   # after the default 90 seconds.
   fileSystems."/".options = [ "x-systemd.device-timeout=0" ];
-  boot.loader.grub = {
-    device = "/dev/sda";
-  };
   # The ESP is only 487 MB and each generation's kernel and initrd take about
   # 75 MB, so keep only a few boot entries.
   boot.loader.systemd-boot.configurationLimit = 3;
@@ -47,13 +54,7 @@
     AllowSuspendThenHibernate = "no";
   };
 
-  # Prevent lid switch from suspending
-  # services.logind = {
-  #   lidSwitch = "ignore";
-  #   extraConfig = ''
-  #     HandlePowerKey=ignore
-  #   '';
-  # };
+  # Keep the server running regardless of the lid or power button.
   services.logind.settings.Login = {
     HandleLidSwitch = "ignore";
     HandlePowerKey = "ignore";
@@ -61,22 +62,10 @@
 
   services.acpid = {
     enable = true;
-    lidEventCommands = # bash
-      ''
-        export PATH=$PATH:/run/current-system/sw/bin
-
-        lid_state=$(cat /proc/acpi/button/lid/LID0/state | awk '{print $NF}')
-        if [ $lid_state = "closed" ]; then
-          # Set brightness to 0
-          echo 0 > /sys/class/backlight/acpi_video0/brightness
-        else
-          # Reset the brightness to 100
-          echo 100 > /sys/class/backlight/acpi_video0/brightness
-        fi
-      '';
-    powerEventCommands = # bash
-      "systemctl suspend";
+    lidEventCommands = "exec ${syncPanelBacklight}";
   };
+  # Apply the current state even when the server starts with the lid closed.
+  systemd.services.acpid.serviceConfig.ExecStartPost = "${syncPanelBacklight}";
 
   boot.initrd = {
     availableKernelModules = [
