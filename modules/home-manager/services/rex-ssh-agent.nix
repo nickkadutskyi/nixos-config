@@ -37,7 +37,7 @@ let
 
       rex() { ${lib.escapeShellArg cfg.forward.rex} --autostart=false "$@"; }
       # Reaching a host can take over 3s, and one that is asleep takes the
-      # whole timeout; each host is watched on its own so neither holds up the
+      # whole timeout; each host is watched on its own so none holds up the
       # others.
       poll() { rex --timeout 10s "$@"; }
       declare -A owned=() forwarder=() carried=()
@@ -119,11 +119,36 @@ let
           # This machine's own server is reached without -S.
           server=()
           if [ "$host" != "$label" ]; then server=(-S "$host"); fi
+          # Check when the server reports something that can change what to
+          # forward: a block's owner changing (you typed in a terminal, or an
+          # app left), a forward's block appearing or closing, a session
+          # starting or ending. Client joins and leaves are left out, since
+          # every rex call, including the checks', makes one. "connected"
+          # marks each (re)connection, so a check also follows a sleep or a
+          # lost connection; an unreachable server is retried every 10s.
           while true; do
-            # errexit would end this host's loop the first time it is unreachable.
-            check || true
-            sleep 3
-          done
+            echo '{"type":"connected"}'
+            rex --timeout 10s "''${server[@]}" events --all --json 2>/dev/null || true
+            sleep 10
+          done | jq --unbuffered -r '
+            select(.type == "connected" or .type == "session_created" or .type == "session_destroyed"
+              or (.type == "session_event"
+                and (.payload.event.type | IN("block_owner_changed", "block_created", "block_closed"))))
+            | .type' | {
+            while true; do
+              # stdin is the event stream, which neither the checks' rex calls
+              # nor the forwarders they start may read. errexit would end this
+              # host's loop the first time it is unreachable.
+              check </dev/null || true
+              # Wait for an event, and check anyway every 5 minutes in case one
+              # was missed. After an event, let the burst settle, then check once.
+              if read -r -t 300 _; then
+                while read -r -t 1 _; do :; done
+              elif [ $? -le 128 ]; then
+                break
+              fi
+            done
+          }
         ) &
       done
       # A loop should never end. If one does, exit so launchd or systemd
