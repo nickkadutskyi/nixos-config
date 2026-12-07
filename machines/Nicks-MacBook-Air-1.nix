@@ -52,6 +52,13 @@
     # Let swap discard freed pages on the SSD too.
     allowDiscards = true;
   };
+  # Root and swap share a passphrase. Ask for swap only after root is unlocked,
+  # so systemd-cryptsetup tries the passphrase it cached in the kernel keyring
+  # instead of prompting for both at once.
+  boot.initrd.systemd.services."systemd-cryptsetup@luks\\x2d3f43ec5d\\x2de1b1\\x2d4e37\\x2db8a5\\x2d3eef888b9d29" = {
+    overrideStrategy = "asDropin";
+    after = [ "systemd-cryptsetup@luks\\x2d55080c20\\x2d1b50\\x2d4a47\\x2da99c\\x2d78db67482bc7.service" ];
+  };
 
   # SSH into the initrd to unlock the disks remotely, like x2400:
   #   ssh mba1_initrd_lan_eth
