@@ -124,19 +124,47 @@ in
     ip6 = "curl -6 icanhazip.com -s";
     ipl =
       if isLinux then
+        # Lists every address on each interface and marks with ● the one the
+        # kernel uses as the source for traffic out of it.
         # bash
         ''
-          DEFAULT_IF=$(ip -o route show default | awk '{print $5}' | head -1); \
-          ip -brief addr show scope global up | \
-          awk -v def="$DEFAULT_IF" '
-          {
-              iface=$1; state=toupper($2); ip=(NF>=3)?$3:"-";
-              c="\033["; r=c"0m"; cyan=c"1;36m"; green=c"1;32m"; red=c"1;31m"; purp=c"1;35m"; yel=c"1;33m";
-              s=(state=="UP")?green"UP"r:red"DOWN"r;
-              p=(ip!="-")?purp ip r:ip;
-              if (iface==def && state=="UP") printf "%s%-10s%s  %-8s  %s  %s← default%s\n", cyan,iface,r,s,p,yel,r;
-              else printf "%s%-10s%s  %-8s  %s\n", cyan,iface,r,s,p;
-          }'
+          ip -brief addr show scope global up | awk '
+            function route(cmd, key,   line, f, n, i) {
+              line = ""; cmd | getline line; close(cmd)
+              n = split(line, f, " ")
+              for (i = 1; i < n; i++) if (f[i] == key) return f[i + 1]
+              return ""
+            }
+            BEGIN {
+              c = "\033["; r = c "0m"; cyan = c "1;36m"; green = c "1;32m"; red = c "1;31m"
+              purp = c "1;35m"; yel = c "1;33m"; dim = c "2m"
+              def = route("ip route get 1.1.1.1 2>/dev/null", "dev")
+            }
+            {
+              iface = $1; state = toupper($2)
+              act4 = route("ip route get 1.1.1.1 oif " iface " 2>/dev/null", "src")
+              act6 = route("ip -6 route get 2606:4700:4700::1111 oif " iface " 2>/dev/null", "src")
+              n = 0; n4 = 0; n6 = 0; delete v4; delete v6
+              for (i = 3; i <= NF; i++) {
+                if ($i == "metric") { i++; continue }
+                a = $i; sub(/\/.*/, "", a)
+                if (a ~ /:/) v6[++n6] = a; else v4[++n4] = a
+              }
+              # Active IPv4 first, then the other IPv4, then IPv6 the same way.
+              for (k = 1; k <= n4; k++) if (v4[k] == act4) list[++n] = v4[k]
+              for (k = 1; k <= n4; k++) if (v4[k] != act4) list[++n] = v4[k]
+              for (k = 1; k <= n6; k++) if (v6[k] == act6) list[++n] = v6[k]
+              for (k = 1; k <= n6; k++) if (v6[k] != act6) list[++n] = v6[k]
+              s = (state == "UP") ? green "UP" r "  " : red "DOWN" r
+              for (k = 1; k <= n; k++) {
+                a = list[k]
+                p = (a == act4 || a == act6) ? purp a r " " green "●" r : dim a r
+                if (k == 1) printf "%s%-10s%s  %-4s  %s", cyan, iface, r, s, p
+                else printf "%18s%s", "", p
+                if (k == 1 && iface == def) printf "  %s← default%s", yel, r
+                printf "\n"
+              }
+            }'
         ''
 
       else if isDarwin then
