@@ -155,12 +155,13 @@ in
               for (k = 1; k <= n4; k++) if (v4[k] != act4) list[++n] = v4[k]
               for (k = 1; k <= n6; k++) if (v6[k] == act6) list[++n] = v6[k]
               for (k = 1; k <= n6; k++) if (v6[k] != act6) list[++n] = v6[k]
-              s = (state == "UP") ? green "UP" r "  " : red "DOWN" r
+              col = (state == "UP") ? green : (state == "UNKNOWN") ? yel : red
+              s = col sprintf("%-7s", state) r
               for (k = 1; k <= n; k++) {
                 a = list[k]
                 p = (a == act4 || a == act6) ? purp a r " " green "●" r : dim a r
-                if (k == 1) printf "%s%-10s%s  %-4s  %s", cyan, iface, r, s, p
-                else printf "%18s%s", "", p
+                if (k == 1) printf "%s%-10s%s  %s  %s", cyan, iface, r, s, p
+                else printf "%21s%s", "", p
                 if (k == 1 && iface == def) printf "  %s← default%s", yel, r
                 printf "\n"
               }
@@ -194,7 +195,7 @@ in
         ''
           DEFAULT_IF=$(route -n get default 2>/dev/null | awk '/interface:/ {print $2}'); \
           ifconfig -a -v | awk -v def="$DEFAULT_IF" -v helper="${iplSourceAddresses}" '
-            function show(   cmd, line, a, k, n, p, s, act) {
+            function show(   cmd, line, a, k, n, p, s, col, act) {
               if (n4 + n6 == 0) return
               delete act
               if (idx != "") {
@@ -208,12 +209,13 @@ in
               for (k = 1; k <= n4; k++) if (!(v4[k] in act)) list[++n] = v4[k]
               for (k = 1; k <= n6; k++) if (v6[k] in act) list[++n] = v6[k]
               for (k = 1; k <= n6; k++) if (!(v6[k] in act)) list[++n] = v6[k]
-              s = up ? green "UP" r "  " : red "DOWN" r
+              col = (state == "UP") ? green : (state == "UNKNOWN") ? yel : red
+              s = col sprintf("%-7s", state) r
               for (k = 1; k <= n; k++) {
                 a = list[k]
                 p = (a in act) ? purp a r " " green "●" r : dim a r
-                if (k == 1) printf "%s%-10s%s  %-4s  %s", cyan, iface, r, s, p
-                else printf "%18s%s", "", p
+                if (k == 1) printf "%s%-10s%s  %s  %s", cyan, iface, r, s, p
+                else printf "%21s%s", "", p
                 if (k == 1 && iface == def) printf "  %s← default%s", yel, r
                 printf "\n"
               }
@@ -224,11 +226,13 @@ in
             }
             /^[a-z]+[0-9]*:/ {
               show()
-              iface = substr($1, 1, length($1) - 1); idx = ""; up = 0; n4 = 0; n6 = 0
+              # Tunnels such as utun have no status line, so their state is unknown.
+              iface = substr($1, 1, length($1) - 1); idx = ""; state = "UNKNOWN"; n4 = 0; n6 = 0
               for (i = 2; i < NF; i++) if ($i == "index") idx = $(i + 1)
               next
             }
-            /status: active/ { up = 1 }
+            /status: active/ { state = "UP" }
+            /status: inactive/ { state = "DOWN" }
             $1 == "inet" && $2 !~ /^127\./ { v4[++n4] = $2 }
             $1 == "inet6" && $2 !~ /%/ && $2 != "::1" { v6[++n6] = $2 }
             END { show() }
