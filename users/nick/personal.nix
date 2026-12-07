@@ -46,6 +46,8 @@ in
     pkgs.vscode-langservers-extracted
     # `switch` to apply nixos-config-private on this machine (asks for sudo itself)
     pkgs.switch
+    pkgs.xclip
+    pkgs.nerd-fonts.jetbrains-mono
   ];
   #---------------------------------------------------------------------
   # SSH

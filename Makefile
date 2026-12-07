@@ -37,6 +37,8 @@ PRIVATE ?= $(firstword $(wildcard $(MAKEFILE_DIR)/../nixos-config-private $(HOME
 FLAKE ?= $(or $(PRIVATE),$(MAKEFILE_DIR))
 
 X2400 := Server-ThinkPad-x240-0
+# Keep in sync with the LUKS device in machines/Server-ThinkPad-x240-0.nix.
+X2400_LUKS_UUID := 8024f4f3-6d2b-4989-8d27-8b66b3865aa8
 # The host `deploy` switches: its ssh alias and its nixosConfiguration in
 # nixos-config-private.
 HOST ?= x2400
@@ -161,7 +163,7 @@ x2400/install: require-addr x2400/trust
 	  parted -s /dev/sda -- mkpart ESP fat32 1MB 512MB
 	  parted -s /dev/sda -- set 2 esp on
 	  sleep 1
-	  cryptsetup luksFormat /dev/sda1
+	  cryptsetup luksFormat --uuid $(X2400_LUKS_UUID) /dev/sda1
 	  cryptsetup open /dev/sda1 rootfs
 	  pvcreate /dev/mapper/rootfs
 	  vgcreate vg /dev/mapper/rootfs
@@ -185,7 +187,7 @@ x2400/install: require-addr x2400/trust
 	{
 	  nix.settings.experimental-features = [ "nix-command" "flakes" ];
 	  # The repository's name for it; nixos-generate-config may already set it.
-	  boot.initrd.luks.devices.rootfs.device = lib.mkDefault "/dev/sda1";
+	  boot.initrd.luks.devices.rootfs.device = lib.mkDefault "/dev/disk/by-uuid/$(X2400_LUKS_UUID)";
 	  services.openssh = {
 	    enable = true;
 	    settings.PasswordAuthentication = false;

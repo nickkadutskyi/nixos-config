@@ -30,7 +30,8 @@ in
     devices = {
       rootfs = {
         name = "rootfs";
-        device = "/dev/sda1";
+        # The x2400/install target formats the LUKS container with this UUID.
+        device = "/dev/disk/by-uuid/8024f4f3-6d2b-4989-8d27-8b66b3865aa8";
         # Pass TRIM through to the SSD so fstrim.timer reaches it; without it
         # the drive's write amplification and write latency climb.
         allowDiscards = true;
@@ -68,13 +69,7 @@ in
   systemd.services.acpid.serviceConfig.ExecStartPost = "${syncPanelBacklight}";
 
   boot.initrd = {
-    availableKernelModules = [
-      "e1000e"
-      "ccm"
-      "ctr"
-      "iwlmvm"
-      "iwlwifi"
-    ];
+    availableKernelModules = [ "e1000e" ];
     network = {
       enable = true;
       # Drop the initrd's addresses and routes at switch-root. Otherwise its
@@ -100,6 +95,12 @@ in
         systemd-tty-ask-password-agent
       fi
     '';
+  };
+
+  home-manager.users.${user} = {
+    fonts.fontconfig.enable = false;
+    # The SSH client's terminal renders prompt glyphs, not the server.
+    home.sessionVariables.NERDFONT_ENABLED = "1";
   };
 
   # Ensure enp0s25 name persists by tying it to the MAC address
