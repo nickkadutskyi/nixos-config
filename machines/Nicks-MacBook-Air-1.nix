@@ -170,6 +170,12 @@
       pkgs.procps
     ];
     script = ''
+      # acpid opens its socket a moment after it starts, such as when both
+      # restart in a switch.
+      for _ in 1 2 3 4 5 6 7 8 9 10; do
+        acpi_listen -t 1 > /dev/null 2>&1 && break
+        sleep 0.5
+      done
       exec {events}< <(acpi_listen)
       awake_until=0
       on_ac=0
