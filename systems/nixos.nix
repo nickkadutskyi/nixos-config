@@ -26,7 +26,6 @@
   programs.zsh.enable = true;
 
   users.users.nick = {
-    hashedPasswordFile = config.sops.secrets."nick/hashed_password".path;
     isNormalUser = true;
     home = "/home/nick";
     extraGroups = [ "wheel" ];
@@ -39,4 +38,14 @@
     ];
   };
 
+  # SSH with keys only, like the Macs in systems/darwin.nix. NixOS otherwise
+  # allows password and keyboard-interactive logins.
+  services.openssh = {
+    enable = true;
+    settings = {
+      PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
+      PermitRootLogin = "no";
+    };
+  };
 }
