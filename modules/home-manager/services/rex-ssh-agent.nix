@@ -42,10 +42,24 @@ let
       poll() { rex --timeout 10s "$@"; }
       declare -A owned=() forwarder=() carried=()
 
+      # Whether pid is a forwarder this loop started that still runs. Only
+      # running background jobs count: PIDs wrap within minutes here, so a
+      # dead forwarder's PID soon belongs to some other process, and
+      # kill -0 would accept it and kill would stop it.
+      running() {
+        local job
+        [ -n "$1" ] || return 1
+        for job in $(jobs -pr); do
+          [ "$job" = "$1" ] && return 0
+        done
+        return 1
+      }
+
       check() {
         me=$(poll "''${server[@]}" client ls --json | jq -c --arg label "$label" \
           '[.clients[] | select(.info.kind == "app" and .info.label == $label) | .client_id]') || return
-        forwards=$(poll "''${server[@]}" forward ls --json) || return
+        # Its warning about orphaned forwards would repeat every check.
+        forwards=$(poll "''${server[@]}" forward ls --json 2>/dev/null) || return
         sessions=$(poll "''${server[@]}" ls --json | jq -r '.sessions[].session_id') || return
 
         for session in $sessions; do
@@ -59,7 +73,7 @@ let
             | [.forwards[] | select(.session_id == $session and (.block_id | IN($agents[])))]' <<<"$forwards")
 
           pid=''${forwarder[$key]:-}
-          if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+          if running "$pid"; then
             # Another machine's forward replaces this one's, but this one's rex
             # forward ssh-agent can keep running without carrying anything
             # (seen after this Mac slept and another machine took the session
@@ -112,7 +126,12 @@ let
           done
         ) &
       done
-      wait
+      # A loop should never end. If one does, exit so launchd or systemd
+      # restarts everything, rather than run on without that host; they also
+      # stop the other loops and their forwarders.
+      wait -n || true
+      echo "a host loop ended; exiting to be restarted" >&2
+      exit 1
     '';
   };
 
