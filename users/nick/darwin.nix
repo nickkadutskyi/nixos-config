@@ -21,8 +21,6 @@ in
   # Services and Modules
   #---------------------------------------------------------------------
   imports = [
-    ./shared.nix
-    ./personal.nix
     ./rex
   ];
 

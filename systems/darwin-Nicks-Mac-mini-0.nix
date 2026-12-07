@@ -31,10 +31,6 @@ let
   };
 in
 {
-  imports = [
-    ./darwin.nix
-  ];
-
   # Nicks-Mac-mini specific configuration
 
   home-manager.users.${user}.launchd.agents = {

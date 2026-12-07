@@ -10,8 +10,6 @@
   ...
 }:
 {
-  imports = [ ./personal.nix ];
-
   # Needed for macOS Sequoia
   system.stateVersion = 6;
 

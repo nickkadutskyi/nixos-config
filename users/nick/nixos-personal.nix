@@ -14,10 +14,6 @@ let
   homeDir = config.home.homeDirectory;
 in
 {
-  imports = [
-    ./personal.nix
-  ];
-
   home.shellAliases = {
     pbcopy = "xclip";
     pbpaste = "xclip -o";

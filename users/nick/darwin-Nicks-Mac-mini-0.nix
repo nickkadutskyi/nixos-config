@@ -11,10 +11,6 @@
   ...
 }:
 {
-  imports = [
-    ./darwin.nix
-  ];
-
   targets.darwin.defaults."com.superlogical.rex" = {
     "Workspace.terminalPaddingX" = 8.0;
     "Workspace.terminalPaddingY" = 8.0;
