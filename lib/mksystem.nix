@@ -23,6 +23,10 @@ machine:
   # { privateInputs = inputs; } so a layer's modules can reach its own inputs.
   # `inputs` always refers to this repo's inputs.
   extraSpecialArgs ? { },
+  # Roles such as [ "personal" ] or [ "server" ]. For each role, every layer's
+  # machines/, systems/ and users/<user>/ contribute <role>.nix and
+  # <systemType>-<role>.nix when they exist, e.g. darwin-personal.nix.
+  roles ? [ ],
 }:
 let
   inherit (nixpkgs) lib;
@@ -53,15 +57,29 @@ let
   typeFile = loc: existing [ (loc + "/${systemType}.nix") ];
   sharedFile = loc: existing [ (loc + "/shared.nix") ];
 
+  # The files for roles rs in loc, e.g. darwin-personal.nix and personal.nix.
+  roleFilesFor =
+    rs: loc:
+    lib.concatMap (
+      role:
+      existing [
+        (loc + "/${systemType}-${role}.nix")
+        (loc + "/${role}.nix")
+      ]
+    ) rs;
+  roleFiles = roleFilesFor roles;
+
+  # files wrapped in depth levels of imports. The module system loads a file
+  # once, at its shallowest import, and that depth sets its place in the merge
+  # order of lists and text. Loading baselines and roles deeper than host files
+  # usually import them keeps a file a host already imports in its place.
+  # No depth gives priority; use mkDefault/mkForce for that.
+  nested = depth: files: if depth == 0 then files else [ { imports = nested (depth - 1) files; } ];
+
   # The files a directory contributes across all layers: each layer's host
   # file (or, without one, its darwin.nix/nixos.nix, else shared.nix), then
-  # one module that imports every layer's baselines.
-  #
-  # The module system loads a file once, at its shallowest import, and that
-  # sets its place in the merge order of lists and text. So that a baseline a
-  # host file already imports keeps its place, the module nests them like the
-  # usual import chain: host file, then darwin.nix/nixos.nix, then shared.nix.
-  # No position gives priority; use mkDefault/mkForce for that.
+  # every layer's baselines and role files, nested like the usual import
+  # chain: host file, darwin.nix/nixos.nix, shared.nix, role files.
   fromLayers =
     dir:
     let
@@ -69,15 +87,25 @@ let
       entry = loc: lib.take 1 (hostFile loc ++ typeFile loc ++ sharedFile loc);
     in
     lib.concatMap entry locs
-    ++ [
-      {
-        imports = lib.concatMap typeFile locs ++ [ { imports = lib.concatMap sharedFile locs; } ];
-      }
-    ];
+    ++ nested 1 (lib.concatMap typeFile locs)
+    ++ nested 2 (lib.concatMap sharedFile locs)
+    ++ nested 3 (lib.concatMap roleFiles locs);
+
+  # Roles without a file in any layer, so a misspelled role fails instead of
+  # loading nothing.
+  missingRoles = builtins.filter (
+    role:
+    lib.all (dir: lib.concatMap (root: roleFilesFor [ role ] (root + "/${dir}")) layers == [ ]) [
+      "machines"
+      "systems"
+      "users/${user}"
+    ]
+  ) roles;
 
   # Machine specific configuration, equivalent to
   # NixOS configuration.nix and hardware-configuration.nix
-  machineConfigs = builtins.filter builtins.pathExists (map (root: root + "/machines/${machine}.nix") layers);
+  machineFiles = existing (map (root: root + "/machines/${machine}.nix") layers);
+  machineConfigs = machineFiles ++ nested 3 (lib.concatMap (root: roleFiles (root + "/machines")) layers);
 
   # OS configuration
   systemConfigs = fromLayers "systems";
@@ -101,7 +129,10 @@ let
   # NixOS vs nix-darwin functions
   systemFunc = if isDarwin then inputs.nix-darwin.lib.darwinSystem else nixpkgs.lib.nixosSystem;
 in
-assert lib.assertMsg (machineConfigs != [ ]) "mkSystem: no machines/${machine}.nix in any layer";
+assert lib.assertMsg (machineFiles != [ ]) "mkSystem: no machines/${machine}.nix in any layer";
+assert lib.assertMsg (
+  missingRoles == [ ]
+) "mkSystem: no file for role ${toString missingRoles} in machines/, systems/ or users/${user}/ of any layer";
 systemFunc {
   inherit system;
   specialArgs = {
