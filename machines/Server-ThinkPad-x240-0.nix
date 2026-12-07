@@ -88,6 +88,10 @@
     ];
     network = {
       enable = true;
+      # Drop the initrd's addresses and routes at switch-root. Otherwise its
+      # DHCPv6 and SLAAC addresses and IPv6 default route stay on enp0s25,
+      # where dhcpcd never manages them and lan-egress rejects all IPv6.
+      flushBeforeStage2 = true;
       ssh = {
         enable = true;
         authorizedKeys = [
