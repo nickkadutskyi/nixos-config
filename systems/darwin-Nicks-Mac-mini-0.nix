@@ -127,6 +127,7 @@ in
   };
 
   homebrew = {
+    brews = [ "openssl@3" ];
     casks = [
       "adobe-creative-cloud"
       "dropbox"

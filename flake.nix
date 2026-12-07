@@ -7,8 +7,6 @@
   inputs = {
     # Primary nixpkgs source for the system
     nixpkgs.url = "github:NixOs/nixpkgs/nixpkgs-unstable";
-    # Stable nixpkgs source for the system
-    nixpkgs-stable.url = "github:NixOs/nixpkgs/nixos-26.11";
     # # Master nixpkgs source for the system to use for
     # nixpkgs-master.url = "github:NixOs/nixpkgs/master";
 
@@ -41,6 +39,7 @@
       # Switch back to github:zhaofengli/nix-homebrew once it's merged:
       # https://github.com/zhaofengli/nix-homebrew/pull/206
       url = "github:nickkadutskyi/nix-homebrew/fix-version-brew-7";
+      inputs.brew-src.follows = "brew-src";
       # it doesn't have nixpkgs input so no need for follows here
       # inputs.nixpkgs.follows = "nixpkgs";
     };
@@ -111,14 +110,10 @@
       self,
       nixpkgs,
       # nixpkgs-master,
-      nixpkgs-stable,
       ...
     }@inputs:
     let
       overlays = [
-        (final: prev: rec {
-          watchman = inputs.nixpkgs-stable.legacyPackages.${prev.stdenv.hostPlatform.system}.watchman;
-        })
         # inputs.neovim-nightly-overlay.overlays.default
         # Local packages from ./pkgs as pkgs.<name>
         (import ./pkgs)
