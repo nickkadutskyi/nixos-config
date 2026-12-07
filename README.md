@@ -167,36 +167,28 @@ rules as `systems/` and supplies Home Manager configuration for that user.
 
 ## Entry-file selection
 
-Within each root, `mkSystem` independently selects the first existing file from
-each of `systems/` and `users/<user>/`, using this order:
+Within each root, `mkSystem` loads these files from each of `systems/` and
+`users/<user>/`, each only if it exists:
 
-1. `<system>-<machine>.nix`, e.g. `aarch64-darwin-Nicks-MacBook-Air-0.nix`
-2. `<systemType>-<machine>.nix`, e.g. `darwin-Nicks-MacBook-Air-0.nix`
-3. `<systemType>.nix`, where `systemType` is `darwin` when `isDarwin = true`, otherwise `nixos`
-4. `shared.nix`
+- Baselines, on every host:
+  - `shared.nix`
+  - `<systemType>.nix`, where `systemType` is `darwin` when `isDarwin = true`, otherwise `nixos`
+- The host file, the first that exists of:
+  1. `<system>-<machine>.nix`, e.g. `aarch64-darwin-Nicks-MacBook-Air-0.nix`
+  2. `<systemType>-<machine>.nix`, e.g. `darwin-Nicks-MacBook-Air-0.nix`
 
-Each directory contributes zero or one entry file. A missing directory or no
-matching file contributes nothing. The selected entry owns its internal imports:
-less specific files are not loaded automatically.
+A host file doesn't need to import the baselines, and a host can't skip them:
+override a single setting with `lib.mkForce` instead. Importing a baseline
+anyway is harmless, since the module system loads each file once. Put settings
+only some machines need in a file the host file imports, such as
+`nixos-personal.nix`.
 
-For example, if a private root contains both `systems/darwin.nix` and
-`systems/darwin-Nicks-MacBook-Air-0.nix`, only the machine-specific entry is
-selected for that machine. To include the private Darwin defaults, that entry
-must contain:
-
-```nix
-{
-  imports = [ ./darwin.nix ];
-  # Machine-specific private settings go here.
-}
-```
-
-The public root's entry is selected separately and still participates. The same
-rule applies to user entries and to every additional root in `extraLayers`.
+Every root is loaded the same way, and the public root's files still
+participate when a private root has its own.
 
 ## Merging layers
 
-Selection specificity chooses entry files; it does not assign option priorities.
+Which files load does not assign option priorities.
 Later roots do not automatically override earlier ones, and root order does not
 guarantee public-first concatenation of lists or text. All selected modules use
 the standard Nix module merge rules:
