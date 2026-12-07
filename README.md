@@ -92,7 +92,8 @@ first switch, run it as `nix run nixpkgs#gnumake -- <target>`.
 - `make x2400/deploy` (or `make deploy`): build x2400 on mba1, push to Attic,
   switch. `BUILDER=x2400` builds on x2400 itself when mba1 is away. `make
   deploy HOST=<ssh alias> NAME=<nixosConfiguration>` deploys another NixOS host
-  the same way.
+  the same way. It stops when the host's hostname isn't `NAME`; `FORCE=1`
+  deploys anyway.
 - Reinstall: boot the NixOS installer, set a root password with `passwd`, then
   `make x2400/install NIXADDR=<installer IP>` (erases the disk, installs a base
   system with the host keys), unlock the disk at the console, and
