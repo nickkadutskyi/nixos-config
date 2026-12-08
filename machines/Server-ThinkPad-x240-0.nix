@@ -77,12 +77,7 @@ in
       flushBeforeStage2 = true;
       ssh = {
         enable = true;
-        authorizedKeys = [
-          (builtins.readFile ../users/${user}/ssh/Nicks-MacBook-Air-0.pub)
-          (builtins.readFile ../users/${user}/ssh/Nicks-MacBook-Air-1.pub)
-          (builtins.readFile ../users/${user}/ssh/Nicks-Mac-mini-0.pub)
-          (builtins.readFile ../users/${user}/ssh/Nicks-iPhone-0.pub)
-        ];
+        authorizedKeys = import ../lib/personal-keys.nix;
         hostKeys = [ "/etc/secrets/initrd/ssh_host_ed25519_key" ];
       };
     };
