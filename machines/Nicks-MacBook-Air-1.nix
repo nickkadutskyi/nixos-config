@@ -13,7 +13,6 @@
   imports = [
     # Include the results of the hardware scan.
     ./hardware/Nicks-MacBook-Air-1.nix
-    ./shared.nix
   ];
 
   # Bootloader.
