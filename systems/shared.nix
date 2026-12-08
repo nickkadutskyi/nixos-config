@@ -10,6 +10,9 @@
   ...
 }:
 {
+  # Hostname from the configuration's name, e.g. Nicks-MacBook-Air-0.
+  networking.hostName = lib.mkDefault machine;
+
   environment.systemPackages = [
     pkgs.btop
     # Faster alternative to find

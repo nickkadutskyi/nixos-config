@@ -149,9 +149,10 @@ They hold only what belongs to one device:
 - for NixOS, the hardware scan in `/machines/hardware/<machine>.nix`, imported
   by the machine file
 
-For each root, `mkSystem` loads `machines/<machine>.nix` if it exists. At least
-one root must provide this file. Hardware files are loaded only through
-explicit `imports`. Policy shared by several machines goes in `systems/`.
+For each root, `mkSystem` loads `machines/<machine>.nix` if it exists, and
+nothing else from `machines/`. At least one root must provide this file.
+Hardware files are loaded only through explicit `imports`. Policy shared by
+several machines goes in `systems/`.
 
 **Systems** represent OS-level or architecture-level configurations located in `/systems`.
 These configurations can have:
@@ -191,10 +192,10 @@ participate when a private root has its own.
 
 `roles` lists what kind of machine a host is, such as `[ "personal" ]` or
 `[ "server" ]`. For each role, `mkSystem` loads `<role>.nix` and
-`<systemType>-<role>.nix` from `machines/`, `systems/` and `users/<user>/` of
-every root, each only if it exists. A role with no file anywhere fails
-evaluation, so a misspelled role doesn't silently load nothing. Host files may
-still import role files; each file loads once.
+`<systemType>-<role>.nix` from `systems/` and `users/<user>/` of every root,
+each only if it exists. A role with no file anywhere fails evaluation, so a
+misspelled role doesn't silently load nothing. Host files may still import
+role files; each file loads once.
 
 ## Merging layers
 

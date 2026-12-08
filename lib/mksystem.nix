@@ -24,7 +24,7 @@ machine:
   # `inputs` always refers to this repo's inputs.
   extraSpecialArgs ? { },
   # Roles such as [ "personal" ] or [ "server" ]. For each role, every layer's
-  # machines/, systems/ and users/<user>/ contribute <role>.nix and
+  # systems/ and users/<user>/ contribute <role>.nix and
   # <systemType>-<role>.nix when they exist, e.g. darwin-personal.nix.
   roles ? [ ],
 }:
@@ -88,16 +88,14 @@ let
   missingRoles = builtins.filter (
     role:
     lib.all (dir: lib.concatMap (root: roleFilesFor [ role ] (root + "/${dir}")) layers == [ ]) [
-      "machines"
       "systems"
       "users/${user}"
     ]
   ) roles;
 
-  # Machine specific configuration, equivalent to
-  # NixOS configuration.nix and hardware-configuration.nix
-  machineFiles = existing (map (root: root + "/machines/${machine}.nix") layers);
-  machineConfigs = machineFiles ++ lib.concatMap (root: roleFiles (root + "/machines")) layers;
+  # This machine's file in each layer: hardware, disks, boot and identity.
+  # Nothing else in machines/ loads unless a machine file imports it.
+  machineConfigs = existing (map (root: root + "/machines/${machine}.nix") layers);
 
   # OS configuration
   systemConfigs = fromLayers "systems";
@@ -121,10 +119,10 @@ let
   # NixOS vs nix-darwin functions
   systemFunc = if isDarwin then inputs.nix-darwin.lib.darwinSystem else nixpkgs.lib.nixosSystem;
 in
-assert lib.assertMsg (machineFiles != [ ]) "mkSystem: no machines/${machine}.nix in any layer";
+assert lib.assertMsg (machineConfigs != [ ]) "mkSystem: no machines/${machine}.nix in any layer";
 assert lib.assertMsg (
   missingRoles == [ ]
-) "mkSystem: no file for role ${toString missingRoles} in machines/, systems/ or users/${user}/ of any layer";
+) "mkSystem: no file for role ${toString missingRoles} in systems/ or users/${user}/ of any layer";
 systemFunc {
   inherit system;
   specialArgs = {

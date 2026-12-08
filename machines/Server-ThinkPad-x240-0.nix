@@ -22,7 +22,6 @@ in
 {
   imports = [
     ./hardware/Server-ThinkPad-x240-0.nix
-    ./shared.nix
   ];
 
   boot.initrd.luks = {
