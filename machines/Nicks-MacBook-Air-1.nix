@@ -79,12 +79,7 @@
       ssh = {
         enable = true;
         port = 2221;
-        authorizedKeys = map (m: builtins.readFile ../users/nick/ssh/${m}.pub) [
-          "Nicks-MacBook-Air-0"
-          "Nicks-MacBook-Air-1"
-          "Nicks-Mac-mini-0"
-          "Nicks-iPhone-0"
-        ];
+        authorizedKeys = import ../lib/personal-keys.nix;
         hostKeys = [ "/etc/secrets/initrd/ssh_host_ed25519_key" ];
       };
     };

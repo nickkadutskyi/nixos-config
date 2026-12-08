@@ -39,6 +39,10 @@
     promptInit = "";
   };
 
+  # Includes each machine's own key, so a session that hops here with this
+  # machine's forwarded agent can ssh back in.
+  users.users.${user}.openssh.authorizedKeys.keys = import ../lib/personal-keys.nix;
+
   # sudo resets the environment, dropping SSH_CONNECTION, so in `sudo -s` over
   # SSH the prompt no longer knows it's remote and hides the hostname.
   security.sudo.extraConfig = ''
