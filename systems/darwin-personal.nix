@@ -10,9 +10,6 @@
   ...
 }:
 {
-  # Needed for macOS Sequoia
-  system.stateVersion = 6;
-
   environment.shells = [
     pkgs.bashInteractive
     pkgs.zsh
