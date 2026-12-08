@@ -142,23 +142,24 @@ are selected independently in each root and composed in the same module
 evaluation. A private entry does not replace or need to import the public entry.
 
 **Machines** represent physical or virtual devices and located in `/machines`.
-These configurations can have:
+They hold only what belongs to one device:
 
-- shared configs for devices with similar purpose or where it makes sense, name
-  them after purpose `server.nix`, device type, e.g. `darwin.nix` or combo `darwin-personal.nix`
-- machine-specific configs for particular devices, name after hostname of the device
-- hardware-specific configs for machines running NixOS. Put these configurations
-  into `/machines/hardware/` directory and import them into your machine config.
+- `<machine>.nix`, named after the device's hostname: its identity, boot
+  loader, disks, device-specific services and its `system.stateVersion`
+- for NixOS, the hardware scan in `/machines/hardware/<machine>.nix`, imported
+  by the machine file
 
 For each root, `mkSystem` loads `machines/<machine>.nix` if it exists. At least
 one root must provide this file. Hardware files are loaded only through
-explicit `imports`; role files load through `roles` (see below).
+explicit `imports`. Policy shared by several machines goes in `systems/`.
 
 **Systems** represent OS-level or architecture-level configurations located in `/systems`.
 These configurations can have:
 
 - shared configs for all systems named `shared.nix` by default
 - shared configs by system type named `[darwin|nixos].nix`
+- role configs named `[role].nix` or `[darwin|nixos]-[role].nix`, e.g.
+  `server.nix` or `darwin-personal.nix` (see Roles)
 - By architecture and OS named `[system]-[hostname].nix`, e.g. `aarch64-darwin-Nicks-MacBook-Air-0.nix`
 - By system type named `[darwin|nixos]-[hostname].nix`
 
@@ -181,8 +182,7 @@ Within each root, `mkSystem` loads these files from each of `systems/` and
 A host file doesn't need to import the baselines, and a host can't skip them:
 override a single setting with `lib.mkForce` instead. Importing a baseline
 anyway is harmless, since the module system loads each file once. Put settings
-only some machines need in a file the host file imports, such as
-`nixos-personal.nix`.
+only some machines need in a role file, such as `nixos-personal.nix`.
 
 Every root is loaded the same way, and the public root's files still
 participate when a private root has its own.

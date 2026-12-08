@@ -148,7 +148,7 @@ in
     };
     # Determinate owns netrc-file, so add the cache's token to the netrc it
     # builds. The daemon reads it, so root (activation via `switch`) authenticates too,
-    # not only nick. The secret is declared in machines/personal.nix.
+    # not only nick. The secret is declared in systems/personal.nix.
     determinateNixd.authentication.additionalNetrcSources = [
       config.sops.secrets."attic/netrc".path
     ];
