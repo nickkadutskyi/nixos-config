@@ -18,8 +18,10 @@ let
   # Nix's post-build-hook, run by the daemon as root after every local build,
   # with the built paths in $OUT_PATHS. It only queues them: Nix waits for the
   # hook, and a failing hook stops further builds, so no network and always
-  # exit 0. Each build becomes one file, written to tmp/ and moved into new/ so
-  # the agent never reads a partial file.
+  # exit 0. Each build becomes one file, written and chmod-ed in tmp/, which
+  # only root can enter, then renamed into new/ so the agent never reads a
+  # partial file. The rename is root's only step in new/, where nick can write,
+  # and it replaces a planted entry rather than following it.
   atticQueueHook = pkgs.writeShellScript "attic-queue-hook" ''
     [ -n "''${OUT_PATHS:-}" ] || exit 0
     if f=$(/usr/bin/mktemp ${atticQueue}/tmp/build.XXXXXX); then
@@ -157,9 +159,19 @@ in
   environment.etc."nix/attic-queue-hook".source = atticQueueHook;
 
   system.activationScripts.postActivation.text = ''
-    # Owned by nick so attic-push-queue can delete the files root's hook writes.
-    /usr/bin/install -d -o ${user} -g staff -m 0755 \
-      ${atticQueue} ${atticQueue}/tmp ${atticQueue}/new
+    # Root owns the queue and its tmp/. new/ is root's too, writable by staff
+    # only so attic-push-queue (nick) can delete the records it pushed. The
+    # parent is fixed first (nick can't plant it: /var/lib is root's); once
+    # it's root's, nick can't swap tmp/ or new/ for anything. A symlink or file
+    # planted there while nick owned the parent is removed before install
+    # follows it; real directories are kept, so pending records in new/ stay.
+    q=${atticQueue}
+    /usr/bin/install -d -o root -g wheel -m 0755 "$q"
+    for d in "$q/tmp" "$q/new"; do
+      [ -d "$d" ] && [ ! -L "$d" ] || /bin/rm -f "$d"
+    done
+    /usr/bin/install -d -o root -g wheel -m 0700 "$q/tmp"
+    /usr/bin/install -d -o root -g staff -m 0775 "$q/new"
 
     # Stops fseventsd sending events for the /nix volume. Once Finder has
     # followed a symlink into /nix/store (a `result` link, say), it re-lists the
