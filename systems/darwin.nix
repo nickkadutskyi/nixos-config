@@ -175,6 +175,9 @@ in
     fi
   '';
 
+  # "Wake for network access" in System Settings (pmset womp).
+  networking.wakeOnLan.enable = true;
+
   # launchd starts it whenever new/ isn't empty, at most every 30 seconds, so
   # builds are pushed in batches and a failed push is retried. Uses the attic
   # login in ~/.config/attic.
