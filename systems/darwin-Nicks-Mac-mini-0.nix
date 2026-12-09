@@ -76,6 +76,10 @@ in
     };
   };
 
+  # "Prevent automatic sleeping when the display is off", so Rex and SSH can
+  # always reach it.
+  power.sleep.computer = "never";
+
   # File sharing without guest access (only logins, over the LAN or Tailscale),
   # and Internet Sharing off: it only ever shared Ethernet to a USB adapter for
   # setting up x2400, and when that adapter is plugged in it hands out DHCP
