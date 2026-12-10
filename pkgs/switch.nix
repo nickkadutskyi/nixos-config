@@ -14,7 +14,11 @@
 # 2. Builds nixos-config-private, overriding its locked nixos-config with the
 #    local nixos-config checkout when that has uncommitted changes, is ahead of
 #    the lock, or has diverged from it. A checkout behind the lock is not used:
-#    that would undo changes already in the lock.
+#    that would undo changes already in the lock. Both build as path: flakes,
+#    like the Makefile, so files git doesn't track count: jj leaves new files
+#    untracked in git, and git+file: would leave them out of the build.
+#    (A path: override has no commit, so the system shows no
+#    configurationRevision.)
 # 3. Shows what changes against the running system (`nvd diff`), then sets the
 #    system profile and activates it, like darwin-rebuild or nixos-rebuild.
 #
@@ -202,7 +206,7 @@ pkgs.writeShellScriptBin "switch"
       LOCAL_SHORT=''${LOCAL_COMMIT:0:12}
 
       if [ -n "$DIRTY" ]; then
-        OVERRIDE=(--override-input nixos-config "git+file://$NIXOS_CONFIG_LOCAL")
+        OVERRIDE=(--override-input nixos-config "path:$NIXOS_CONFIG_LOCAL")
         loud "using the local nixos-config: it has uncommitted changes (on $LOCAL_SHORT)"
         if [ -n "$LOCK_COMMIT" ] && ! is_ancestor "$LOCK_COMMIT" "$LOCAL_COMMIT"; then
           loud "  and it doesn't contain the locked commit $LOCK_SHORT, so changes in the lock may be missing"
@@ -212,12 +216,12 @@ pkgs.writeShellScriptBin "switch"
       elif [ "$LOCAL_COMMIT" = "$LOCK_COMMIT" ]; then
         say "local nixos-config matches the lock ($LOCK_SHORT)"
       elif is_ancestor "$LOCK_COMMIT" "$LOCAL_COMMIT"; then
-        OVERRIDE=(--override-input nixos-config "git+file://$NIXOS_CONFIG_LOCAL")
+        OVERRIDE=(--override-input nixos-config "path:$NIXOS_CONFIG_LOCAL")
         loud "using the local nixos-config: $LOCAL_SHORT is ahead of the lock ($LOCK_SHORT)"
       elif is_ancestor "$LOCAL_COMMIT" "$LOCK_COMMIT"; then
         warn "local nixos-config ($LOCAL_SHORT) is behind the lock ($LOCK_SHORT), using the lock"
       else
-        OVERRIDE=(--override-input nixos-config "git+file://$NIXOS_CONFIG_LOCAL")
+        OVERRIDE=(--override-input nixos-config "path:$NIXOS_CONFIG_LOCAL")
         loud "using the local nixos-config ($LOCAL_SHORT): it has diverged from the lock ($LOCK_SHORT) or the lock's commit isn't in it"
         loud "  changes only in the lock are missing from this build"
       fi
@@ -232,7 +236,7 @@ pkgs.writeShellScriptBin "switch"
     HOST=${
       if pkgs.stdenv.hostPlatform.isDarwin then "$(/usr/sbin/scutil --get LocalHostName)" else "$(</proc/sys/kernel/hostname)"
     }
-    TARGET="$NIXOS_CONFIG_PRIVATE#${
+    TARGET="path:$NIXOS_CONFIG_PRIVATE#${
       if pkgs.stdenv.hostPlatform.isDarwin then
         "darwinConfigurations.$HOST.system"
       else
@@ -257,12 +261,31 @@ pkgs.writeShellScriptBin "switch"
       exit 0
     fi
 
+    # The out-link is the new system's GC root until the system profile points
+    # at it, so the automatic GC can't delete it during the diff or while sudo
+    # waits for a password.
+    LINK_DIR=$(as_user mktemp -d)
+    trap 'rm -rf "$LINK_DIR"' EXIT
+
     say "building $TARGET..."
-    OUT=$(as_user "$NIX" build --no-link --print-out-paths "$TARGET" "''${OVERRIDE[@]}")
+    OUT=$(as_user "$NIX" build --out-link "$LINK_DIR/system" --print-out-paths "$TARGET" "''${OVERRIDE[@]}")
     if [ -e /run/current-system ]; then
       ${pkgs.nvd}/bin/nvd diff /run/current-system "$OUT" || warn "nvd diff failed, activating anyway"
     fi
     say "activating $OUT..."
     as_root "$NIX_ENV" -p /nix/var/nix/profiles/system --set "$OUT"
-    as_root "$OUT"/${if pkgs.stdenv.hostPlatform.isDarwin then "activate" else "bin/switch-to-configuration switch"}
+    rm -rf "$LINK_DIR"
+    ${
+      if pkgs.stdenv.hostPlatform.isDarwin then
+        ''as_root "$OUT"/activate''
+      else
+        # In its own systemd unit, as nixos-rebuild does, so a dropped SSH
+        # connection can't stop it halfway. The unit name is nixos-rebuild's,
+        # so the two can't activate at the same time.
+        ''
+          as_root "$(command -v systemd-run)" -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER \
+            --collect --no-ask-password --pipe --quiet --service-type=exec \
+            --unit=nixos-rebuild-switch-to-configuration \
+            "$OUT"/bin/switch-to-configuration switch''
+    }
   ''
