@@ -1,5 +1,6 @@
--- Home Manager substitutes this path; fonts and appearance live in default.nix.
+-- Home Manager substitutes these paths; fonts and appearance live in default.nix.
 local theme_directory = "@themeDirectory@"
+local ssh_agent_claim = "@sshAgentClaim@"
 
 -- Import on demand through Rex's own importer rather than overwriting its
 -- private custom-theme database. Run once on each Mac, or after palette edits.
@@ -50,6 +51,21 @@ rex.action({
     title = "Write Screen to File and Open",
     run = function()
         local result, err = rex.exec({ "/usr/bin/open", write_screen_file() })
+        assert(result, err)
+        assert(result.ok, result.stderr)
+    end,
+})
+
+-- Typing in a terminal another Mac owns moves the session's SSH agent forward
+-- here, but coming back to one this Mac already owns doesn't. The action runs
+-- on this Mac, where rex-ssh-agent's forwarder takes the session.
+rex.action({
+    name = "claim_ssh_agent",
+    title = "Forward This Mac's SSH Agent Here",
+    keywords = "ssh agent 1password signing forward",
+    run = function(ctx)
+        assert(ctx.session_id, "no session to forward the SSH agent to")
+        local result, err = rex.exec({ ssh_agent_claim, ctx.session_id })
         assert(result, err)
         assert(result.ok, result.stderr)
     end,
