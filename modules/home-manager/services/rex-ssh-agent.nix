@@ -95,9 +95,10 @@ let
           fi
 
           pid=''${forwarder[$key]:-}
-          if running "$pid" && [ -n "$why" ] && [ "$active" = false ]; then
-            # A claim, but another machine's forward is the active one, so
-            # this one carries nothing. Start it again to take the session.
+          if running "$pid" && [ -n "$why" ] && [ "$active" != true ]; then
+            # A claim, and this machine's forward isn't the active one (another
+            # machine's is, or none is active / ours is away), so restart it to
+            # take the session.
             kill "$pid" 2>/dev/null || true
             pid=
           elif running "$pid"; then
@@ -154,8 +155,9 @@ let
       }
 
       # Records a claim line, "claim SESSION CLIENT", for the next check.
+      # Keep an explicit "self" claim if another event arrives in the same burst.
       note() {
-        if [ "$1" = claim ] && [ -n "$2" ] && [ -n "$3" ]; then
+        if [ "$1" = claim ] && [ -n "$2" ] && [ -n "$3" ] && [ "''${claims[$2]:-}" != self ]; then
           claims[$2]=$3
         fi
       }
@@ -185,8 +187,14 @@ let
               sleep 10
             done | jq --unbuffered -r '
               select(.type == "connected" or .type == "session_created" or .type == "session_destroyed"
-                or (.type == "session_event"
-                  and (.payload.event.type | IN("block_owner_changed", "block_created", "block_closed"))))
+                or (.type == "session_event" and (
+                  .payload.event.type == "block_owner_changed"
+                  or ((.payload.event.type | IN("block_created", "block_closed"))
+                    and (.payload.event.payload.creator_name == null
+                      or .payload.event.payload.creator_name == "com.superlogical.tunnel")
+                    and (.payload.event.payload.label == null
+                      or .payload.event.payload.label == ""
+                      or (.payload.event.payload.label | startswith("fwd -R ssh-agent:")))))))
               | if .payload.event.type == "block_owner_changed"
                   and (.payload.event.payload.reason | IN("take", "create"))
                   and .payload.event.payload.owner != null
