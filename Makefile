@@ -132,9 +132,13 @@ deploy: require-private
 	# away) needs no push: the system is already there, and on x2400
 	# attic-watch-store uploads it.
 	[ "$(BUILDER)" = "$(HOST)" ] || ssh $(BUILDER) "attic push nick-main $$out"
+	# Activates in its own systemd unit, as nixos-rebuild and `switch` do, so a
+	# dropped SSH connection can't stop it halfway.
 	ssh -t $(HOST) "sudo nix-store --realise --option narinfo-cache-negative-ttl 0 $$out >/dev/null \
 	  && sudo nix-env -p /nix/var/nix/profiles/system --set $$out \
-	  && sudo $$out/bin/switch-to-configuration switch"
+	  && sudo systemd-run -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER --collect --no-ask-password \
+	    --pipe --quiet --service-type=exec --unit=nixos-rebuild-switch-to-configuration \
+	    $$out/bin/switch-to-configuration switch"
 
 x2400/deploy: override HOST := x2400
 x2400/deploy: override NAME := $(X2400)
@@ -225,8 +229,13 @@ x2400/bootstrap: override NAME := $(X2400)
 x2400/bootstrap: require-private require-addr
 	$(build_system)
 	ssh $(BUILDER) "NIX_SSHOPTS='$(X2400_PIN)' nix copy --to ssh-ng://root@$(NIXADDR) $$out"
+	# In its own systemd unit, like `deploy`; --pipe waits for it to finish
+	# before the reboot.
 	ssh $(X2400_PIN) root@$(NIXADDR) "nix-env -p /nix/var/nix/profiles/system --set $$out \
-	  && $$out/bin/switch-to-configuration boot && systemctl --no-block reboot"
+	  && systemd-run -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER --collect --no-ask-password \
+	    --pipe --quiet --service-type=exec --unit=nixos-rebuild-switch-to-configuration \
+	    $$out/bin/switch-to-configuration boot \
+	  && systemctl --no-block reboot"
 	echo "x2400 is rebooting into the full system. Unlock its disk with ssh x2400_initrd,"
 	echo "then log in as nick over the LAN and run: sudo tailscale up --advertise-tags=tag:server,tag:kadu"
 	echo "Restore Postgres from S3 with restic-postgres (see the x2400 config)."
