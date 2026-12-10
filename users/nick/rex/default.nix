@@ -10,9 +10,13 @@ in
   xdg.configFile = {
     "rex/init.lua".text =
       lib.replaceStrings
-        [ ''"@themeDirectory@"'' ]
+        [
+          ''"@themeDirectory@"''
+          ''"@sshAgentClaim@"''
+        ]
         [
           (builtins.toJSON "${config.xdg.configHome}/rex/themes")
+          (builtins.toJSON config.services.rex-ssh-agent.forward.claim)
         ]
         (builtins.readFile ./init.lua);
     "rex/themes" = {
