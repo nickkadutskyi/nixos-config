@@ -42,7 +42,7 @@ in
     "rex.developer-mode-enabled" = true;
     "Workspace.experiments.terminalGridAnchor" = "bottom";
     "Workspace.experiments.usesNewQuickSwitcher" = true;
-    "Workspace.cursorShadersEnabled" = true;
+    "Workspace.cursorShadersEnabled" = false;
 
     "Workspace.animationStyle" = "natural";
     "Workspace.interfaceStyle" = "blendTheme";
