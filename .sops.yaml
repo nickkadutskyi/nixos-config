@@ -21,12 +21,14 @@ creation_rules:
     key_groups:
       - age:
           - *personal-machine
-  # x2400 only, see machines/server.nix
+  # x2400's secrets, see machines/server.nix. The personal key lets any
+  # personal machine edit them too.
   - path_regex: secrets/server/[^/]+\.(yaml|json|env|ini|sops)$
     key_groups:
       - age:
           - *Server-ThinkPad-x240-0
           - *Server-ThinkPad-x240-0-host
+          - *personal-machine
   # Secrets for a single machine go in secrets/<hostname>/ with a rule like:
   # - path_regex: secrets/Nicks-Mac-mini-0/[^/]+\.(yaml|json|env|ini|sops)$
   #   key_groups:
