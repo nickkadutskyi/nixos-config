@@ -83,12 +83,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Nightly version of Neovim
-    neovim-nightly-overlay = {
-      url = "github:nix-community/neovim-nightly-overlay";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     # Latest Opencode dev build
     # opencode = {
     #   url = "github:anomalyco/opencode";
@@ -114,7 +108,6 @@
     }@inputs:
     let
       overlays = [
-        # inputs.neovim-nightly-overlay.overlays.default
         # Local packages from ./pkgs as pkgs.<name>
         (import ./pkgs)
       ];
