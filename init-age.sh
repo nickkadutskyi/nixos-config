@@ -144,7 +144,7 @@ fi
 say "age public keys (recipients):"
 for p in "${PUBS[@]}"; do echo "  $p" >&2; done
 
-SOPS_YAML="$(cd "$(dirname "$0")" && pwd)/.sops.yaml"
+SOPS_YAML="$(cd "$(dirname "$0")" && pwd)/../nixos-config-private/.sops.yaml"
 if [ -f "$SOPS_YAML" ]; then
   for p in "${PUBS[@]}"; do
     grep -qF "${p##* }" "$SOPS_YAML" || warn "${p%%:*} key ${p##* } isn't in .sops.yaml yet: add it as a recipient, then run sops updatekeys"
