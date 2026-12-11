@@ -30,7 +30,9 @@ name as used in the flakes, e.g. `Nicks-MacBook-Air-2`.
    - a `darwinConfigurations.<Hostname>` or `nixosConfigurations.<Hostname>`
      entry in `flake.nix` with `roles = [ "personal" ];`, which loads the
      `personal.nix` and `<type>-personal.nix` files
-   - its SSH public key (from the 1Password item) as `users/nick/ssh/<Hostname>.pub`
+   - its SSH public key (from the 1Password item) as `users/nick/ssh/<Hostname>.pub`.
+     Add it to `lib/personal-keys.nix`, authorize it on GitHub, add the Rex
+     label in `users/nick/personal.nix`, and switch the machines it will log in to.
 3. **nixos-config-private:** add the same entry to its `flake.nix`, and any
    private files for the machine (see its README).
 4. Push both. Secrets shared by personal machines need nothing else: they are
@@ -38,15 +40,16 @@ name as used in the flakes, e.g. `Nicks-MacBook-Air-2`.
 
 ## macOS
 
-1. `xcode-select --install`
+1. Sign in to the Mac App Store for the Homebrew Bundle apps, then `xcode-select --install`.
 2. Install Nix, e.g. with the
    [Determinate Nix Installer](https://github.com/DeterminateSystems/nix-installer).
 3. Stage 1, straight from GitHub (no clone needed yet):
    ```sh
    sudo nix run nix-darwin -- switch --flake github:nickkadutskyi/nixos-config#<Hostname>
    ```
-   Setting up secrets fails at the end of this first run, because there are no
-   age keys yet. That's expected.
+   This installs the personal configuration with public caches only. No SOPS
+   identity or private checkout is needed. The private switch enables Attic
+   for subsequent builds. Publishing also needs a separate Attic login.
 4. Open **1Password**, sign in, and in Settings > Developer turn on **Use the
    SSH agent** and **Integrate with 1Password CLI**.
 5. Clone both repositories into `~/Developer` (where `switch` looks for them):
@@ -115,9 +118,10 @@ keys in 1Password (`~/.config/sops/age/keys.txt` holds both):
 | Key | 1Password | Decrypts |
 |---|---|---|
 | personal | vault and item `Personal-Machine` | `secrets/personal/`, shared by all personal machines |
-| machine | vault and item `<Hostname>` | secrets for that machine only, e.g. `secrets/server/` (x2400 itself decrypts with its SSH host key) |
+| machine | vault and item `<Hostname>` | files encrypted to that machine, e.g. `secrets/Server-ThinkPad-x240-0/` (x2400 itself decrypts with its SSH host key) |
 
-Recipients are in `.sops.yaml`. After changing them, run
+All encrypted files, secret declarations and `.sops.yaml` live in the private
+repository. Run SOPS from its root. After changing recipients, run
 `sops updatekeys <file>` for each affected file.
 
 # Structure

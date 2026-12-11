@@ -10,72 +10,7 @@
   user,
   ...
 }:
-let
-  inherit (pkgs) attic-push-devenv list-projects;
-
-  # Runs attic-push-devenv in every project from list-projects (the same list
-  # prd shows) that has a devenv flake at its root or in ./nix.
-  attic-push-devenv-all = pkgs.writeShellApplication {
-    name = "attic-push-devenv-all";
-    runtimeInputs = [
-      attic-push-devenv
-      list-projects
-      pkgs.gnugrep
-    ];
-    text = ''
-      list-projects | while IFS= read -r project; do
-        grep -qs devenv "$project/flake.nix" "$project/nix/flake.nix" || continue
-        (cd "$project" && attic-push-devenv) || echo "failed: $project"
-      done
-    '';
-  };
-in
 {
-  # Nicks-Mac-mini specific configuration
-
-  home-manager.users.${user}.launchd.agents = {
-    # The mini builds things first, so it fills the Attic cache the MacBook Air
-    # pulls from. Rebuilds and pushes devenv shells every 6 hours, which covers
-    # shells built before the post-build hook ran and flake.lock changes pulled
-    # from elsewhere.
-    attic-push-devenv = {
-      enable = true;
-      config = {
-        ProgramArguments = [ "${attic-push-devenv-all}/bin/attic-push-devenv-all" ];
-        EnvironmentVariables.PATH = "/nix/var/nix/profiles/default/bin:/usr/bin:/bin";
-        StartInterval = 6 * 60 * 60;
-        RunAtLoad = true;
-        ProcessType = "Background";
-        LowPriorityIO = true;
-        Nice = 10;
-        StandardOutPath = "/Users/${user}/Library/Logs/attic-push-devenv.log";
-        StandardErrorPath = "/Users/${user}/Library/Logs/attic-push-devenv.log";
-      };
-    };
-
-    # Pushes every path in the store at 4 AM, covering what the post-build hook
-    # never sees, such as paths downloaded from caches other than
-    # cache.nixos.org. launchd runs a missed run when the mini wakes.
-    attic-backfill = {
-      enable = true;
-      config = {
-        ProgramArguments = [ "${pkgs.attic-backfill}/bin/attic-backfill" ];
-        EnvironmentVariables.PATH = "/nix/var/nix/profiles/default/bin:/usr/bin:/bin";
-        StartCalendarInterval = [
-          {
-            Hour = 4;
-            Minute = 0;
-          }
-        ];
-        ProcessType = "Background";
-        LowPriorityIO = true;
-        Nice = 10;
-        StandardOutPath = "/Users/${user}/Library/Logs/attic-backfill.log";
-        StandardErrorPath = "/Users/${user}/Library/Logs/attic-backfill.log";
-      };
-    };
-  };
-
   # "Prevent automatic sleeping when the display is off", so Rex and SSH can
   # always reach it.
   power.sleep.computer = "never";
