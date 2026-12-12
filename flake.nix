@@ -83,6 +83,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Nightly Neovim as pkgs.neovim-nightly, see overlays below. No nixpkgs
+    # follows: its cached build uses the overlay's own nixpkgs, so following
+    # ours would build Neovim locally. Cachix drops builds nobody downloads,
+    # so update this pin every week or two to keep it cached.
+    neovim-nightly-overlay.url = "github:nix-community/neovim-nightly-overlay";
+
     # Latest Opencode dev build
     # opencode = {
     #   url = "github:anomalyco/opencode";
@@ -110,6 +116,16 @@
       overlays = [
         # Local packages from ./pkgs as pkgs.<name>
         (import ./pkgs)
+        # Nightly Neovim, downloaded from nix-community.cachix.org instead of
+        # built. The overlay's CI builds only its `checks`, which use a stale
+        # nixpkgs from its dev lock, so `packages.<system>.default` is not
+        # cached until that lock is relocked:
+        # https://github.com/nix-community/neovim-nightly-overlay/issues/1405
+        # Once `checks.<system>.neovim` and `packages.<system>.default` have the
+        # same drvPath, use `packages.${...}.default` on the line below.
+        (final: prev: {
+          neovim-nightly = inputs.neovim-nightly-overlay.checks.${final.stdenv.hostPlatform.system}.neovim;
+        })
       ];
       mkSystem = import ./lib/mksystem.nix {
         inherit

@@ -45,8 +45,12 @@ name as used in the flakes, e.g. `Nicks-MacBook-Air-2`.
    [Determinate Nix Installer](https://github.com/DeterminateSystems/nix-installer).
 3. Stage 1, straight from GitHub (no clone needed yet):
    ```sh
-   sudo nix run nix-darwin -- switch --flake github:nickkadutskyi/nixos-config#<Hostname>
+   sudo NIX_CONFIG=$'extra-substituters = https://nix-community.cachix.org\nextra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=' \
+     nix run nix-darwin -- switch --flake github:nickkadutskyi/nixos-config#<Hostname>
    ```
+   `NIX_CONFIG` trusts nix-community's cache for this first switch, so nightly
+   Neovim is downloaded instead of built; the configuration trusts it from then
+   on. Without it the switch still works, it just builds Neovim.
    This installs the personal configuration with public caches only. No SOPS
    identity or private checkout is needed. The private switch enables Attic
    for subsequent builds. Publishing also needs a separate Attic login.
@@ -70,9 +74,10 @@ name as used in the flakes, e.g. `Nicks-MacBook-Air-2`.
 
 1. Install NixOS, enable flakes, and copy `/etc/nixos/hardware-configuration.nix`
    into this repository as `machines/hardware/<Hostname>.nix` (step 2 above).
-2. Stage 1:
+2. Stage 1, with `NIX_CONFIG` as on macOS:
    ```sh
-   sudo nixos-rebuild switch --flake github:nickkadutskyi/nixos-config#<Hostname>
+   sudo NIX_CONFIG=$'extra-substituters = https://nix-community.cachix.org\nextra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=' \
+     nixos-rebuild switch --flake github:nickkadutskyi/nixos-config#<Hostname>
    ```
 3. Steps 4 to 7 as on macOS. On NixOS the checkouts can also live in
    `~/.config` instead of `~/Developer`.

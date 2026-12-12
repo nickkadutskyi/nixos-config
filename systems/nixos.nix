@@ -14,7 +14,7 @@
   environment.localBinInPath = true;
 
   environment.systemPackages = [
-    pkgs.neovim
+    pkgs.neovim-nightly
     pkgs.ghostty.terminfo
   ];
 
