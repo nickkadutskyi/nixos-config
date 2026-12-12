@@ -56,19 +56,20 @@ name as used in the flakes, e.g. `Nicks-MacBook-Air-2`.
    for subsequent builds. Publishing also needs a separate Attic login.
 4. Open **1Password**, sign in, and in Settings > Developer turn on **Use the
    SSH agent** and **Integrate with 1Password CLI**.
-5. Clone both repositories into `~/Developer` (where `switch` looks for them):
+5. Stage 2: run `personal-setup` (as yourself, no sudo). It checks that
+   1Password and GitHub over SSH work, clones both repositories with
+   `jj git clone --colocate` into `~/Developer` (where `switch` looks for
+   them), installs the age keys with `init-age.sh` and asks before running
+   `switch`. It never commits or pushes and is safe to run again. By hand:
    ```sh
    mkdir -p ~/Developer && cd ~/Developer
    jj git clone --colocate git@github.com:nickkadutskyi/nixos-config.git
    jj git clone --colocate git@github.com:nickkadutskyi/nixos-config-private.git
-   ```
-6. Install the age keys (personal and machine) from 1Password:
-   ```sh
    ~/Developer/nixos-config/init-age.sh
+   switch
    ```
-   If the vault `<Hostname>` or its SSH key is missing, it says what to create,
-   installs the personal key anyway, and you run it again afterwards.
-7. Stage 2: `switch` (no sudo; it asks for it only to activate).
+   If the vault `<Hostname>` or its SSH key is missing, `init-age.sh` says what
+   to create, installs the personal key anyway, and you run it again afterwards.
 
 ## NixOS
 
@@ -79,7 +80,7 @@ name as used in the flakes, e.g. `Nicks-MacBook-Air-2`.
    sudo NIX_CONFIG=$'extra-substituters = https://nix-community.cachix.org\nextra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=' \
      nixos-rebuild switch --flake github:nickkadutskyi/nixos-config#<Hostname>
    ```
-3. Steps 4 to 7 as on macOS. On NixOS the checkouts can also live in
+3. Steps 4 and 5 as on macOS. On NixOS the checkouts can also live in
    `~/.config` instead of `~/Developer`.
 
 ## Installing over SSH
@@ -124,10 +125,14 @@ keys in 1Password (`~/.config/sops/age/keys.txt` holds both):
 |---|---|---|
 | personal | vault and item `Personal-Machine` | `secrets/personal/`, shared by all personal machines |
 | machine | vault and item `<Hostname>` | files encrypted to that machine, e.g. `secrets/Server-ThinkPad-x240-0/` (x2400 itself decrypts with its SSH host key) |
+| admin | `op://Admin/sops-admin` (a post-quantum age key, never on disk) | every file |
 
 All encrypted files, secret declarations and `.sops.yaml` live in the private
-repository. Run SOPS from its root. After changing recipients, run
-`sops updatekeys <file>` for each affected file.
+repository. Run SOPS from its root as `sops-edit`, which adds the admin key
+from 1Password. Recipients are listed in the private `secrets/recipients/`:
+after changing them, run `sops-enroll --sync`, which rewrites `.sops.yaml` and
+shows whose access changes, then `sops-edit updatekeys -y <file>` for each
+file it lists. `sops-enroll --check` verifies the policy and every file.
 
 # Structure
 

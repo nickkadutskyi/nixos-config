@@ -151,6 +151,20 @@
           ];
         }
       );
+      # Setup and SOPS tools, also installed on personal machines, e.g.
+      #   nix run github:nickkadutskyi/nixos-config#sops-enroll -- --check
+      packages = nixpkgs.lib.genAttrs [ "aarch64-darwin" "x86_64-linux" ] (
+        system:
+        let
+          pkgs = import nixpkgs {
+            inherit system overlays;
+            config.allowUnfree = true;
+          };
+        in
+        {
+          inherit (pkgs) personal-setup sops-edit sops-enroll;
+        }
+      );
       darwinConfigurations.Nicks-MacBook-Air-0 = mkSystem "Nicks-MacBook-Air-0" {
         roles = [ "personal" ];
         system = "aarch64-darwin";

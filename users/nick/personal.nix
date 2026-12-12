@@ -46,6 +46,10 @@ in
     pkgs.vscode-langservers-extracted
     # `switch` to apply nixos-config-private on this machine (asks for sudo itself)
     pkgs.switch
+    # Stage 2 of a new machine, and SOPS with the admin key (see pkgs/)
+    pkgs.personal-setup
+    pkgs.sops-edit
+    pkgs.sops-enroll
     pkgs.xclip
     pkgs.nerd-fonts.jetbrains-mono
   ];
