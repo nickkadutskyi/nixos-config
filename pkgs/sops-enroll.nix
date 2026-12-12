@@ -2,7 +2,9 @@
 # Keeps nixos-config-private's SOPS policy in line with its recipient registry,
 # run as `sops-enroll --sync` or `sops-enroll --check` from that repository
 # (or with it in ~/Developer or ~/.config). Without a mode, enroll the local
-# personal machine from the private checkout. --new stages a replacement in
+# personal machine from the private checkout. Use --ssh mba1 Nicks-MacBook-Air-1
+# for a remote machine with the pinned tools. Use --server --ssh x2400
+# Server-ThinkPad-x240-0 to grant only server access. --new stages a replacement in
 # key.txt.new for review, without changing the live key or checkout.
 #
 # The registry is secrets/recipients/, one age recipient per line; `#` starts
@@ -25,15 +27,16 @@
 #   --check  fails when .sops.yaml differs from the registry, a recipient is
 #            malformed or used twice, a file is outside the rules, or a file's
 #            recipients differ from its rule. Needs no private key.
+#   --recover  rolls back a checkout update interrupted before its final check.
 let
   age = "${pkgs.age}/bin/age";
   git = "${pkgs.git}/bin/git";
   yq = "${pkgs.yq-go}/bin/yq";
   edit = "${pkgs.sops-edit}/bin/sops-edit";
-  machineKey = pkgs.writeShellScript "sops-machine-key" ''
+  machineKey = tools: ''
     set -euo pipefail
     umask 077
-    export PATH=${pkgs.coreutils}/bin
+    export PATH=${tools.coreutils}/bin
     dir=/var/lib/sops-nix
     key=$dir/key.txt
     [ "$1" != new ] || key+=.new
@@ -41,26 +44,76 @@ let
       mkdir -m 700 "$dir"
     fi
     [[ -d $dir && ! -L $dir && $(stat -c %u:%a "$dir") == 0:700 ]] || exit 1
-    ${pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
+    ${pkgs.lib.optionalString tools.stdenv.hostPlatform.isDarwin ''
       if [[ $(/usr/bin/tmutil isexcluded "$dir") != "[Excluded]"* ]]; then
         /usr/bin/tmutil addexclusion "$dir" >&2
         [[ $(/usr/bin/tmutil isexcluded "$dir") == "[Excluded]"* ]] || exit 1
       fi
     ''}
     if [[ ! -e $key && ! -L $key ]]; then
-      if [ "$2" = registered ] && [ "$1" != new ]; then
-        echo "Missing registered key; use --new to stage a replacement" >&2
-        exit 1
-      fi
       tmp=$(mktemp "$dir/.key.XXXXXXXX")
       trap 'rm -f "$tmp"' EXIT
-      ${age}-keygen -pq >"$tmp" 2>/dev/null
+      ${tools.age}/bin/age-keygen -pq >"$tmp" 2>/dev/null
       ln -T "$tmp" "$key"
       rm "$tmp"
     fi
     [[ -f $key && ! -L $key && $(stat -c %u:%a:%h "$key") == 0:600:1 ]] || exit 1
-    ${age}-keygen -y "$key"
+    ${tools.age}/bin/age-keygen -y "$key"
   '';
+  # Run as the login user on the target. Only SOPS needs root, and neither
+  # its plaintext nor its diagnostics travel back over SSH.
+  verifyAccess = tools: ''
+    set -euo pipefail
+    host=$1
+    key=$2
+    role=$3
+    error=$(mktemp)
+    trap 'rm -f "$error"' EXIT
+    sudo -v
+    [[ $(sudo -n ${tools.coreutils}/bin/stat -c %u:%a /var/lib/sops-nix) == 0:700 ]] || exit 1
+    [[ $(sudo -n ${tools.coreutils}/bin/stat -c %u:%a:%h "$key") == 0:600:1 ]] || exit 1
+    actual=$(sudo -n ${tools.age}/bin/age-keygen -y "$key")
+    if [ "$actual" != "$4" ]; then
+      echo "key mismatch on $host; use --new to stage a replacement" >&2
+      exit 1
+    fi
+    for f in secrets/*/*; do
+      [[ $f != secrets/recipients/* ]] || continue
+      [ -f "$f" ] || exit 1
+      allowed=no
+      if [[ $f == secrets/"$host"/* || ( $role == personal && $f == secrets/personal/* ) ]]; then
+        allowed=yes
+      fi
+      result=no
+      if (cd / && sudo -n ${tools.coreutils}/bin/env -i HOME=/dev/null XDG_CONFIG_HOME=/dev/null \
+        SOPS_AGE_KEY_FILE="$key" SOPS_AGE_SSH_PRIVATE_KEY_FILE=/dev/null \
+        ${tools.sops}/bin/sops decrypt --input-type "''${f##*.}" --output-type "''${f##*.}") <"$f" >/dev/null 2>"$error"; then
+        result=yes
+      elif ! grep -q 'Failed to get the data key' "$error"; then
+        echo "could not test $f" >&2
+        exit 1
+      fi
+      echo "sops-enroll: $host decrypts $f: $result"
+      [ "$result" = "$allowed" ] || exit 1
+    done
+  '';
+  # A Mac needs the pinned Linux store paths, not their closures. Check the
+  # executables on the target before asking for admin access or sudo.
+  remoteTools =
+    system:
+    let
+      tools = if system == pkgs.stdenv.hostPlatform.system then pkgs else import pkgs.path { inherit system; };
+      remotePath = builtins.unsafeDiscardStringContext;
+    in
+    assert pkgs.lib.versionAtLeast tools.age.version "1.3";
+    assert pkgs.lib.versionAtLeast tools.sops.version "3.12.1";
+    ''
+      shell=${remotePath tools.runtimeShell}
+      setup=${pkgs.writeText "sops-machine-key-${system}" (remotePath (machineKey tools))}
+      verify=${pkgs.writeText "sops-verify-access-${system}" (remotePath (verifyAccess tools))}
+      remote -T 'test -x ${remotePath tools.runtimeShell} && test -x ${remotePath "${tools.age}/bin/age-keygen"} && test -x ${remotePath "${tools.coreutils}/bin/env"} && test -x ${remotePath "${tools.sops}/bin/sops"}' ||
+        die "check pinned tools on $target ($host)"
+    '';
 in
 assert pkgs.lib.versionAtLeast pkgs.age.version "1.3";
 assert pkgs.lib.versionAtLeast pkgs.sops.version "3.12.1";
@@ -72,20 +125,29 @@ pkgs.writeShellScriptBin "sops-enroll"
     export LC_ALL=C
 
     usage() {
-      echo "usage: sops-enroll [--new | --sync | --check] [--yes]" >&2
+      echo "usage: sops-enroll [--new] [--server] [--ssh alias hostname] [--yes] | --sync [--yes] | --check | --recover" >&2
       exit 2
     }
     MODE=""
     YES=0
+    target=""
+    role=personal
     while [ $# -gt 0 ]; do
       case "$1" in
-        --sync | --check | --new) [ -z "$MODE" ] || usage; MODE=''${1#--} ;;
+        --sync | --check | --new | --recover) [ -z "$MODE" ] || usage; MODE=''${1#--} ;;
+        --server) role=server ;;
+        --ssh)
+          [[ $# -ge 3 && -z $target && $2 =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ && $3 =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]] || usage
+          target=$2
+          host=$3
+          shift 2 ;;
         -y | --yes) YES=1 ;;
         *) usage ;;
       esac
       shift
     done
     MODE=''${MODE:-enroll}
+    [[ ( -z $target && $role == personal ) || $MODE == enroll || $MODE == new ]] || usage
 
     RED='\033[0;31m'
     GREEN='\033[0;32m'
@@ -116,50 +178,130 @@ pkgs.writeShellScriptBin "sops-enroll"
     cd "$ROOT"
     REG=secrets/recipients
 
-    if [[ $MODE == enroll || $MODE == new ]]; then
+    # Keep the pre-enrollment versions (including uncommitted edits) out of
+    # the worktree. Only restore a path if it still matches what we wrote.
+    journal=$(${git} rev-parse --absolute-git-dir)/sops-enroll
+    replace() {
+      cp -p "$1" "$journal/replacement"
+      ${pkgs.coreutils}/bin/mv -fT "$journal/replacement" "$2"
+    }
+    rollback() {
+      local f
+      if [ -f "$journal/ready" ]; then
+        while IFS= read -r -d "" f; do
+          if [ -f "$journal/old/$f" ]; then
+            cmp -s "$journal/old/$f" "$f" && continue
+          elif [ ! -e "$f" ]; then
+            continue
+          fi
+          cmp -s "$journal/new/$f" "$f" || die "$f changed separately; reconcile it with $journal before retrying --recover"
+          if [ -f "$journal/old/$f" ]; then
+            replace "$journal/old/$f" "$f"
+          else
+            rm "$f"
+          fi
+        done <"$journal/ready"
+      fi
+      rm -rf "$journal"
+      say "restored the pre-enrollment checkout"
+    }
+    if [ "$MODE" = recover ]; then
+      [ -d "$journal" ] || die "no interrupted enrollment"
+      if [ -f "$journal/pid" ] && kill -0 "$(cat "$journal/pid")" 2>/dev/null; then
+        die "enrollment is still running"
+      fi
+      rollback
+      exit 0
+    fi
+    [[ $MODE == check || ! -e $journal ]] || die "enrollment in progress or interrupted; use --recover if interrupted"
+
+    enroll() {
       [ "$EUID" -ne 0 ] || die "run as yourself; enrollment asks for sudo"
       [[ $(${git} remote get-url origin) == git@github.com:nickkadutskyi/nixos-config-private.git ]] || die "unexpected private origin"
-      host=$(hostname)
+      if [ -n "$target" ]; then
+        sshTarget=(ssh -a -S none -o ControlMaster=no -o StrictHostKeyChecking=yes -o ClearAllForwardings=yes)
+        guard="test \"\$(hostname)\" = '$host'"
+        remote() {
+          "''${sshTarget[@]}" "$1" "$target" "$guard && $2"
+        }
+        platform=$(remote -T 'uname -sm') || die "check SSH trust and hostname on $target ($host)"
+        case "$platform" in
+          'Darwin arm64')
+            guard+=" && test \"\$(/usr/sbin/scutil --get LocalHostName)\" = '$host'"
+            ${remoteTools "aarch64-darwin"}
+            ;;
+          'Linux x86_64')
+            ${remoteTools "x86_64-linux"}
+            ;;
+          *) die "unsupported target: $platform" ;;
+        esac
+      else
+        host=$(hostname)
+        ${pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
+          [[ $(/usr/sbin/scutil --get LocalHostName) == "$host" ]] || die "LocalHostName mismatch"
+        ''}
+      fi
       [[ $host =~ ^[A-Za-z0-9_-]+$ ]] || die "unexpected hostname"
-      ${pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
-        [[ $(/usr/sbin/scutil --get LocalHostName) == "$host" ]] || die "LocalHostName mismatch"
-      ''}
-      grep -F -A1 "Configurations.$host = mkSystem \"$host\"" flake.nix | grep -Fq 'roles = [ "personal" ];' || die "$host isn't a personal machine in flake.nix"
+      # Evaluate only the arguments to mkSystem, without building systems or
+      # resolving flake inputs. Require the declared machine name to match too.
+      declared=$(nix eval --raw --file flake.nix --apply 'flake: let
+        inputs = builtins.mapAttrs (_: _: {}) (builtins.functionArgs flake.outputs);
+        outputs = flake.outputs (inputs // {
+          nixos-config.mkSystem = name: args: { inherit name; inherit (args) roles; };
+        });
+        machines = (outputs.nixosConfigurations or {}) // (outputs.darwinConfigurations or {});
+        host = "'"$host"'";
+        machine = builtins.getAttr host machines;
+      in assert machine.name == host; builtins.concatStringsSep " " machine.roles')
+      [ "$declared" = "$role" ] || die "$host doesn't have the $role role in flake.nix"
       umask 077
       snapshot() {
         [ -z "$(find secrets -type l -print)" ] && [ ! -L .sops.yaml ] || die "unexpected symlink"
-        find secrets .sops.yaml -type f -exec ${pkgs.coreutils}/bin/sha256sum {} + | sort
+        find secrets .sops.yaml flake.nix -type f -exec ${pkgs.coreutils}/bin/sha256sum {} + | sort
       }
       initial=$(snapshot)
       "$0" --check
-      entry=$REG/personal/$host
+      entry=$REG/$role/$host
       state=unregistered
       [ ! -f "$entry" ] || state=registered
       say "checking 1Password admin access before enrolling $host"
-      files=(secrets/personal/*)
+      files=()
+      if [ "$role" = personal ]; then files+=(secrets/personal/*); fi
       if [ -d "secrets/$host" ]; then files+=("secrets/$host"/*); fi
+      [ ''${#files[@]} -gt 0 ] || die "no encrypted files for $host"
       declare -A before=()
       for f in "''${files[@]}"; do
         before[$f]=$(${edit} decrypt "$f" | ${pkgs.coreutils}/bin/sha256sum)
       done
-      recipient=$(sudo ${machineKey} "$MODE" "$state") || die "check sudo, key ownership, permissions and backup exclusion"
+      stage=$(mktemp -d)
+      trap 'rm -rf "$stage"' EXIT
+      if [ -n "$target" ]; then
+        # The helper scripts aren't installed until activation. Pass their
+        # pinned contents as shell arguments, leaving the tty free for sudo.
+        tmp=$(remote -T 'mktemp -d /tmp/sops-enroll.XXXXXXXX')
+        [[ $tmp =~ ^/tmp/sops-enroll\.[a-zA-Z0-9]{8}$ ]] || die "invalid remote temporary path"
+        trap 'rm -rf "$stage"; remote -T "rm -rf $tmp"' EXIT
+      fi
+      if [ "$state" = registered ] && [ "$MODE" != new ]; then
+        recipient=''${HOSTKEY[$host]}
+      elif [ -n "$target" ]; then
+        say "authorize key setup on $target; access verification will ask for sudo again"
+        remote -tt "cd $tmp && sudo $shell -c $(printf %q "$(cat "$setup")") machine-key $MODE >recipient"
+        recipient=$(remote -T "cat $tmp/recipient")
+      else
+        recipient=$(sudo ${pkgs.writeShellScript "sops-machine-key" (machineKey pkgs)} "$MODE") || die "check sudo, key ownership, permissions and backup exclusion"
+      fi
       [[ $recipient =~ ^age1pq1[a-z0-9]+$ ]] || die "expected one PQ recipient"
       key=/var/lib/sops-nix/key.txt
-      if [ "$MODE" = new ]; then
-        key+=.new
-      elif [ "$state" = registered ]; then
-        grep -Fxq "$recipient" "$entry" || die "key mismatch; use --new to stage a replacement"
-      fi
+      [ "$MODE" != new ] || key+=.new
 
       # Test a copy of the ciphertext first. A cancelled update or a failed
       # decryption must leave the existing registry and policy usable.
-      stage=$(mktemp -d)
-      trap 'rm -rf "$stage"' EXIT
       if [ "$state" = unregistered ] || [ "$MODE" = new ]; then
         cp -R secrets .sops.yaml "$stage/"
         cd "$stage"
         ${git} init -q
-        mkdir -p "$REG/personal"
+        mkdir -p "$REG/$role"
         printf '%s\n' "$recipient" >"$entry"
         "$0" --sync --yes
         for f in "''${files[@]}"; do
@@ -169,26 +311,20 @@ pkgs.writeShellScriptBin "sops-enroll"
         done
         "$0" --check
       fi
-      for f in secrets/*/*; do
-        [[ $f != secrets/recipients/* ]] || continue
-        allowed=no
-        [[ $f != secrets/personal/* && $f != secrets/"$host"/* ]] || allowed=yes
-        result=no
-        if (cd / && sudo ${pkgs.coreutils}/bin/env -i HOME=/dev/null XDG_CONFIG_HOME=/dev/null \
-          SOPS_AGE_KEY_FILE="$key" SOPS_AGE_SSH_PRIVATE_KEY_FILE=/dev/null \
-          ${pkgs.sops}/bin/sops decrypt --input-type "''${f##*.}" --output-type "''${f##*.}") <"$f" >/dev/null 2>"$stage/error"; then
-          result=yes
-        else
-          grep -q 'Failed to get the data key' "$stage/error" || die "could not test $f"
-        fi
-        [ "$result" = "$allowed" ] || die "unexpected access to $f"
-        say "$host decrypts $f: $result"
-      done
+      if [ -n "$target" ]; then
+        ${git} ls-files -z --cached --others --exclude-standard -- secrets ':!secrets/recipients' |
+          ${pkgs.gnutar}/bin/tar -cf - --no-recursion --null -T - | remote -T "cd $tmp && tar -xf -"
+        say "authorize decryption checks on $target"
+        remote -tt "cd $tmp && $shell -c $(printf %q "$(cat "$verify")") verify-access $host $key $role $recipient"
+      else
+        ${pkgs.writeShellScript "sops-verify-access" (verifyAccess pkgs)} "$host" "$key" "$role" "$recipient"
+      fi
       if [ "$MODE" = new ]; then
         say "verified $key; live key and checkout unchanged"
         exit 0
       fi
       if [ "$state" = registered ]; then
+        [ "$(snapshot)" = "$initial" ] || die "checkout changed during verification; retry"
         say "$host already enrolled"
         exit 0
       fi
@@ -197,13 +333,29 @@ pkgs.writeShellScriptBin "sops-enroll"
         [[ $answer == [yY]* ]] || die "checkout unchanged"
       fi
       cd "$ROOT"
-      [ "$(snapshot)" = "$initial" ] || die "checkout changed during enrollment; retry"
-      mkdir -p "$REG/personal"
-      for f in "$entry" .sops.yaml "''${files[@]}"; do cp "$stage/$f" "$f"; done
-      "$0" --check
+      (
+        mkdir "$journal" || die "another enrollment started"
+        trap rollback EXIT
+        trap 'exit 1' HUP INT TERM
+        echo "$BASHPID" >"$journal/pid"
+        mkdir -p "$REG/$role"
+        paths=("$entry" .sops.yaml "''${files[@]}")
+        for f in "''${paths[@]}"; do
+          mkdir -p "$journal/old/$(dirname "$f")" "$journal/new/$(dirname "$f")"
+          if [ -f "$f" ]; then cp -p "$f" "$journal/old/$f"; fi
+          cp -p "$stage/$f" "$journal/new/$f"
+        done
+        [ "$(snapshot)" = "$initial" ] || die "checkout changed during enrollment; retry"
+        printf '%s\0' "''${paths[@]}" >"$journal/ready"
+        for f in "''${paths[@]}"; do replace "$journal/new/$f" "$f"; done
+        "$0" --check
+        rm "$journal/ready"
+        trap - EXIT
+        rm -rf "$journal"
+      )
       say "review the private changes before publishing"
       exit 0
-    fi
+    }
 
     # PQ recipients are about 2000 characters, so show a fingerprint.
     short() { echo "''${1:0:12}…''${1: -8}"; }
@@ -300,6 +452,9 @@ pkgs.writeShellScriptBin "sops-enroll"
     done
     if [ -n "''${HOSTKEY[personal]:-}" ]; then
       err "personal is reserved for secrets/personal/, not a hostname"
+    fi
+    if [[ $MODE == enroll || $MODE == new ]]; then
+      enroll
     fi
     RULE[personal]=$(printf '%s\n' "$ADMIN" "''${PERSONAL[@]}")
 
