@@ -1,9 +1,9 @@
 { pkgs }:
 # Keeps nixos-config-private's SOPS policy in line with its recipient registry,
 # run as `sops-enroll --sync` or `sops-enroll --check` from that repository
-# (or with it in ~/Developer or ~/.config). Enrolling machines (generating a
-# key on the target and adding its recipient) comes in a later step of the
-# key migration.
+# (or with it in ~/Developer or ~/.config). Without a mode, enroll the local
+# personal machine from the private checkout. --new stages a replacement in
+# key.txt.new for review, without changing the live key or checkout.
 #
 # The registry is secrets/recipients/, one age recipient per line; `#` starts
 # a comment, and a comment after a key goes above it in .sops.yaml:
@@ -29,7 +29,41 @@ let
   age = "${pkgs.age}/bin/age";
   git = "${pkgs.git}/bin/git";
   yq = "${pkgs.yq-go}/bin/yq";
+  edit = "${pkgs.sops-edit}/bin/sops-edit";
+  machineKey = pkgs.writeShellScript "sops-machine-key" ''
+    set -euo pipefail
+    umask 077
+    export PATH=${pkgs.coreutils}/bin
+    dir=/var/lib/sops-nix
+    key=$dir/key.txt
+    [ "$1" != new ] || key+=.new
+    if [ ! -e "$dir" ]; then
+      mkdir -m 700 "$dir"
+    fi
+    [[ -d $dir && ! -L $dir && $(stat -c %u:%a "$dir") == 0:700 ]] || exit 1
+    ${pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
+      if [[ $(/usr/bin/tmutil isexcluded "$dir") != "[Excluded]"* ]]; then
+        /usr/bin/tmutil addexclusion "$dir" >&2
+        [[ $(/usr/bin/tmutil isexcluded "$dir") == "[Excluded]"* ]] || exit 1
+      fi
+    ''}
+    if [[ ! -e $key && ! -L $key ]]; then
+      if [ "$2" = registered ] && [ "$1" != new ]; then
+        echo "Missing registered key; use --new to stage a replacement" >&2
+        exit 1
+      fi
+      tmp=$(mktemp "$dir/.key.XXXXXXXX")
+      trap 'rm -f "$tmp"' EXIT
+      ${age}-keygen -pq >"$tmp" 2>/dev/null
+      ln -T "$tmp" "$key"
+      rm "$tmp"
+    fi
+    [[ -f $key && ! -L $key && $(stat -c %u:%a:%h "$key") == 0:600:1 ]] || exit 1
+    ${age}-keygen -y "$key"
+  '';
 in
+assert pkgs.lib.versionAtLeast pkgs.age.version "1.3";
+assert pkgs.lib.versionAtLeast pkgs.sops.version "3.12.1";
 pkgs.writeShellScriptBin "sops-enroll"
   # bash
   ''
@@ -38,21 +72,20 @@ pkgs.writeShellScriptBin "sops-enroll"
     export LC_ALL=C
 
     usage() {
-      echo "usage: sops-enroll --sync [--yes] | --check" >&2
+      echo "usage: sops-enroll [--new | --sync | --check] [--yes]" >&2
       exit 2
     }
     MODE=""
     YES=0
     while [ $# -gt 0 ]; do
       case "$1" in
-        --sync) MODE=sync ;;
-        --check) MODE=check ;;
+        --sync | --check | --new) [ -z "$MODE" ] || usage; MODE=''${1#--} ;;
         -y | --yes) YES=1 ;;
         *) usage ;;
       esac
       shift
     done
-    [ -n "$MODE" ] || usage
+    MODE=''${MODE:-enroll}
 
     RED='\033[0;31m'
     GREEN='\033[0;32m'
@@ -70,6 +103,7 @@ pkgs.writeShellScriptBin "sops-enroll"
 
     ROOT=$(${git} rev-parse --show-toplevel 2>/dev/null || true)
     if [ -z "$ROOT" ] || [ ! -d "$ROOT/secrets/recipients" ]; then
+      [[ $MODE == sync || $MODE == check ]] || die "run enrollment in nixos-config-private"
       ROOT=""
       for r in Developer .config; do
         if [ -d "$HOME/$r/nixos-config-private/secrets/recipients" ]; then
@@ -81,6 +115,95 @@ pkgs.writeShellScriptBin "sops-enroll"
     [ -n "$ROOT" ] || die "run this in nixos-config-private (no secrets/recipients/ found)"
     cd "$ROOT"
     REG=secrets/recipients
+
+    if [[ $MODE == enroll || $MODE == new ]]; then
+      [ "$EUID" -ne 0 ] || die "run as yourself; enrollment asks for sudo"
+      [[ $(${git} remote get-url origin) == git@github.com:nickkadutskyi/nixos-config-private.git ]] || die "unexpected private origin"
+      host=$(hostname)
+      [[ $host =~ ^[A-Za-z0-9_-]+$ ]] || die "unexpected hostname"
+      ${pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
+        [[ $(/usr/sbin/scutil --get LocalHostName) == "$host" ]] || die "LocalHostName mismatch"
+      ''}
+      grep -F -A1 "Configurations.$host = mkSystem \"$host\"" flake.nix | grep -Fq 'roles = [ "personal" ];' || die "$host isn't a personal machine in flake.nix"
+      umask 077
+      snapshot() {
+        [ -z "$(find secrets -type l -print)" ] && [ ! -L .sops.yaml ] || die "unexpected symlink"
+        find secrets .sops.yaml -type f -exec ${pkgs.coreutils}/bin/sha256sum {} + | sort
+      }
+      initial=$(snapshot)
+      "$0" --check
+      entry=$REG/personal/$host
+      state=unregistered
+      [ ! -f "$entry" ] || state=registered
+      say "checking 1Password admin access before enrolling $host"
+      files=(secrets/personal/*)
+      if [ -d "secrets/$host" ]; then files+=("secrets/$host"/*); fi
+      declare -A before=()
+      for f in "''${files[@]}"; do
+        before[$f]=$(${edit} decrypt "$f" | ${pkgs.coreutils}/bin/sha256sum)
+      done
+      recipient=$(sudo ${machineKey} "$MODE" "$state") || die "check sudo, key ownership, permissions and backup exclusion"
+      [[ $recipient =~ ^age1pq1[a-z0-9]+$ ]] || die "expected one PQ recipient"
+      key=/var/lib/sops-nix/key.txt
+      if [ "$MODE" = new ]; then
+        key+=.new
+      elif [ "$state" = registered ]; then
+        grep -Fxq "$recipient" "$entry" || die "key mismatch; use --new to stage a replacement"
+      fi
+
+      # Test a copy of the ciphertext first. A cancelled update or a failed
+      # decryption must leave the existing registry and policy usable.
+      stage=$(mktemp -d)
+      trap 'rm -rf "$stage"' EXIT
+      if [ "$state" = unregistered ] || [ "$MODE" = new ]; then
+        cp -R secrets .sops.yaml "$stage/"
+        cd "$stage"
+        ${git} init -q
+        mkdir -p "$REG/personal"
+        printf '%s\n' "$recipient" >"$entry"
+        "$0" --sync --yes
+        for f in "''${files[@]}"; do
+          ${edit} updatekeys -y "$f" 2>&1 | cut -c1-120
+          after=$(${edit} decrypt "$f" | ${pkgs.coreutils}/bin/sha256sum)
+          [ "$after" = "''${before[$f]}" ] || die "$f changed plaintext"
+        done
+        "$0" --check
+      fi
+      for f in secrets/*/*; do
+        [[ $f != secrets/recipients/* ]] || continue
+        allowed=no
+        [[ $f != secrets/personal/* && $f != secrets/"$host"/* ]] || allowed=yes
+        result=no
+        if (cd / && sudo ${pkgs.coreutils}/bin/env -i HOME=/dev/null XDG_CONFIG_HOME=/dev/null \
+          SOPS_AGE_KEY_FILE="$key" SOPS_AGE_SSH_PRIVATE_KEY_FILE=/dev/null \
+          ${pkgs.sops}/bin/sops decrypt --input-type "''${f##*.}" --output-type "''${f##*.}") <"$f" >/dev/null 2>"$stage/error"; then
+          result=yes
+        else
+          grep -q 'Failed to get the data key' "$stage/error" || die "could not test $f"
+        fi
+        [ "$result" = "$allowed" ] || die "unexpected access to $f"
+        say "$host decrypts $f: $result"
+      done
+      if [ "$MODE" = new ]; then
+        say "verified $key; live key and checkout unchanged"
+        exit 0
+      fi
+      if [ "$state" = registered ]; then
+        say "$host already enrolled"
+        exit 0
+      fi
+      if [ "$YES" -eq 0 ]; then
+        read -r -p "Apply these changes to $ROOT? [y/N] " answer </dev/tty
+        [[ $answer == [yY]* ]] || die "checkout unchanged"
+      fi
+      cd "$ROOT"
+      [ "$(snapshot)" = "$initial" ] || die "checkout changed during enrollment; retry"
+      mkdir -p "$REG/personal"
+      for f in "$entry" .sops.yaml "''${files[@]}"; do cp "$stage/$f" "$f"; done
+      "$0" --check
+      say "review the private changes before publishing"
+      exit 0
+    fi
 
     # PQ recipients are about 2000 characters, so show a fingerprint.
     short() { echo "''${1:0:12}…''${1: -8}"; }
@@ -253,7 +376,7 @@ pkgs.writeShellScriptBin "sops-enroll"
         '.sops | (.pgp, .kms, .gcp_kms, .azure_kv, .hc_vault, .key_groups) | select(. != null and length > 0) | length' "$f")" ]; then
         err "$f: has recipients other than age"
       fi
-      have=$(${yq} -p "$fmt" -o yaml '(.sops.age // [])[].recipient' "$f" | sort -u)
+      have=$(${yq} -p "$fmt" -o yaml '(.sops.age // [])[].recipient' "$f" | sort)
       want=$(printf '%s\n' "''${RULE[$d]}" | grep . | sort -u)
       [ "$have" = "$want" ] && continue
       PENDING+=("$f")
