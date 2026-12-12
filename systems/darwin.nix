@@ -174,7 +174,7 @@ in
     ];
   };
 
-  environment.systemPackages = [ pkgs.neovim ];
+  environment.systemPackages = [ pkgs.neovim-nightly ];
 
   # Enable macOS built-in Apache
   services.httpd-darwin.enable = true;
