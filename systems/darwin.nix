@@ -243,7 +243,6 @@ in
       "rapidapi"
       "rex-app@snapshot"
       "splashtop-business"
-      "tailscale-app"
       "telegram"
       "transmission"
       "transmit"
