@@ -1,8 +1,8 @@
 { machine, ... }:
 # 1Password SSH agent: which vaults' keys it offers, on every personal machine.
-# Personal-Machine is shared by all personal machines (its key is also the
-# source of their shared age key, see init-age.sh); the last vault is the one
-# named after this machine, holding its own SSH key.
+# Personal-Machine is shared by all personal machines. The last vault is the
+# one named after this machine, holding its own SSH key. SOPS no longer uses
+# either key: each machine decrypts with its own key in /var/lib/sops-nix.
 # toml
 ''
   [[ssh-keys]]
