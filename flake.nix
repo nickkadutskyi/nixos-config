@@ -157,7 +157,13 @@
           };
         in
         {
-          inherit (pkgs) personal-setup sops-edit sops-enroll;
+          inherit (pkgs)
+            personal-setup
+            sops-edit
+            sops-enroll
+            xilo
+            xilo-backfill
+            ;
         }
       );
       darwinConfigurations.Nicks-MacBook-Air-0 = mkSystem "Nicks-MacBook-Air-0" {
