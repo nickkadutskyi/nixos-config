@@ -110,6 +110,23 @@ in
     };
   };
 
+  #---------------------------------------------------------------------
+  # Codex
+  #---------------------------------------------------------------------
+  # Codex comes from Homebrew. The app keeps writing to ~/.codex/config.toml
+  # (project trust, plugins, MCP servers), so these keys are merged into it on
+  # each switch instead of replacing the file.
+  programs.codex = {
+    enable = true;
+    package = null;
+    mutableSettings = true;
+    settings = {
+      approval_policy = "on-request";
+      approvals_reviewer = "auto_review";
+      sandbox_mode = "workspace-write";
+    };
+  };
+
   xdg.configFile = {
     "1Password/ssh/agent.toml".text = import ./1p/ssh/agent.nix { inherit machine; };
     "ghostty/config".text = import ./ghostty/config.nix { inherit isDarwin; };
