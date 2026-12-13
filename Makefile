@@ -2,7 +2,7 @@
 # (Server-ThinkPad-x240-0). Personal machines switch with `switch` instead.
 #
 #   make build                                 build this machine, don't activate
-#   make deploy                                build x2400 on mba1, push to Attic,
+#   make deploy                                build x2400 on mba1, push to Xilo,
 #                                              switch it
 #   make deploy HOST=<ssh alias> NAME=<nixosConfiguration>   the same for
 #                                              another NixOS host; stops when
@@ -46,6 +46,8 @@ NAME ?= $(X2400)
 SYSTEM = path:$(PRIVATE)\#nixosConfigurations.$(NAME).config.system.build.toplevel
 # x86_64-linux machine that builds the system, so the host keeps serving.
 BUILDER ?= mba1
+# Set DEPLOY_CACHE=attic to deploy through Attic during the rollback window.
+DEPLOY_CACHE ?= xilo
 # Non-empty: deploy NAME to HOST even when HOST's hostname is something else.
 FORCE ?=
 NIXADDR ?=
@@ -116,10 +118,15 @@ build:
 	nix build --no-link --print-out-paths $${override[@]+"$${override[@]}"} "path:$(FLAKE)#$$attr"
 
 # Deploys the private checkout as it is, uncommitted changes included. The
-# host fetches the system from Attic; -t lets sudo ask for a password there
+# host fetches the system from the selected cache; -t lets sudo ask there
 # (x2400 doesn't). Each nixosConfiguration is named after its host's
 # hostname, so a mismatch means HOST was set without NAME (or the reverse).
 deploy: require-private
+	case "$(DEPLOY_CACHE)" in
+	  xilo)  cache=https://xilo.kdtsk.com/c/nick/nick-main; push='xilo-publish push nick/nick-main' ;;
+	  attic) cache=https://cache.kdtsk.com/nick-main; push='attic push nick-main' ;;
+	  *) echo 'DEPLOY_CACHE must be xilo or attic' >&2; exit 2 ;;
+	esac
 	remote=$$(ssh $(HOST) hostname)
 	if [ "$$remote" != "$(NAME)" ]; then
 	  if [ -z "$(FORCE)" ]; then
@@ -130,12 +137,16 @@ deploy: require-private
 	fi
 	$(build_system)
 	# A host that builds for itself (BUILDER=$(HOST), e.g. x2400 with mba1
-	# away) needs no push: the system is already there, and on x2400
-	# attic-watch-store uploads it.
-	[ "$(BUILDER)" = "$(HOST)" ] || ssh $(BUILDER) "attic push nick-main $$out"
+	# away) already has the complete build in its local store.
+	if [ "$(BUILDER)" != "$(HOST)" ]; then
+	  ssh $(BUILDER) "$$push '$$out'"
+	  ssh -t $(HOST) "sudo nix path-info --store '$$cache' --option narinfo-cache-negative-ttl 0 '$$out'"
+	fi
 	# Activates in its own systemd unit, as nixos-rebuild and `switch` do, so a
 	# dropped SSH connection can't stop it halfway.
-	ssh -t $(HOST) "sudo nix-store --realise --option narinfo-cache-negative-ttl 0 $$out >/dev/null \
+	ssh -t $(HOST) "sudo nix-store --realise --option max-jobs 0 --option builders '' \
+	  --option require-sigs true --option narinfo-cache-negative-ttl 0 \
+	  --option substituters '$$cache https://cache.nixos.org/' --option extra-substituters '' '$$out' >/dev/null \
 	  && sudo nix-env -p /nix/var/nix/profiles/system --set $$out \
 	  && sudo systemd-run -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER --collect --no-ask-password \
 	    --pipe --quiet --service-type=exec --unit=nixos-rebuild-switch-to-configuration \
@@ -222,7 +233,7 @@ x2400/keys: require-addr
 	install_key "$(HOST_KEY)" /mnt/etc/ssh/ssh_host_ed25519_key
 	install_key "$(INITRD_KEY)" /mnt/etc/secrets/initrd/ssh_host_ed25519_key
 
-# Attic runs on x2400, so a fresh install has no cache: copy the system from
+# Xilo runs on x2400, so a fresh install has no cache: copy the system from
 # BUILDER straight to x2400, then reboot into it.
 # Always x2400's system, whatever HOST and NAME say.
 x2400/bootstrap: override HOST := x2400
