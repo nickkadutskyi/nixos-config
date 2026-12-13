@@ -92,10 +92,10 @@
     #   url = "github:anomalyco/opencode";
     #   inputs.nixpkgs.follows = "nixpkgs";
     # };
-    # llm-agents = {
-    #   url = "github:numtide/llm-agents.nix";
-    #   inputs.nixpkgs.follows = "nixpkgs";
-    # };
+    # Coding agents (Codex on NixOS) built by numtide. No nixpkgs follows:
+    # cache.numtide.com has builds made with its own nixpkgs, so following
+    # ours would build them locally.
+    llm-agents.url = "github:numtide/llm-agents.nix";
 
     # Env management
     direnv-instant = {
