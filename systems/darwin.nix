@@ -280,7 +280,8 @@ in
       cleanup = "uninstall";
       # Update Homebrew and taps through the flake lock, not during activation.
       autoUpdate = false;
-      upgrade = true;
+      # Upgrades are manual; activation only warns about outdated packages.
+      upgrade = false;
       extraFlags = [
         "--verbose"
         "--force"
@@ -293,6 +294,20 @@ in
       trusted = true;
     }) (builtins.attrNames config.nix-homebrew.taps);
   };
+
+  # Runs after `brew bundle`, so it lists only what's outdated against the
+  # taps pinned in flake.lock.
+  system.activationScripts.homebrew.text = lib.mkAfter ''
+    if [ -x "${config.homebrew.prefix}/bin/brew" ]; then
+      brewOutdated=$(sudo --user=${lib.escapeShellArg config.homebrew.user} --set-home \
+        env HOMEBREW_NO_AUTO_UPDATE=1 "${config.homebrew.prefix}/bin/brew" outdated --verbose 2>/dev/null) || true
+      if [ -n "$brewOutdated" ]; then
+        printf >&2 '\e[1;33mwarning: Homebrew packages have upgrades available:\e[0m\n'
+        while IFS= read -r line; do printf >&2 '  %s\n' "$line"; done <<< "$brewOutdated"
+        printf >&2 'To upgrade them all, run: brew upgrade\n'
+      fi
+    fi
+  '';
 
   environment.customIcons = {
     enable = true;
