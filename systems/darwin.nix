@@ -147,6 +147,12 @@ in
     '';
   };
 
+  # Keep SSH reachable before login, including mini0 as the initrd jump host.
+  services.tailscale.enable = true;
+
+  # tailscaled writes split DNS files itself and rejects symlinks outside /etc/resolver.
+  environment.etc."resolver/ts.net".enable = false;
+
   environment.systemPackages = [ pkgs.neovim-nightly ];
 
   # Enable macOS built-in Apache
