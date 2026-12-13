@@ -115,14 +115,11 @@
         # Local packages from ./pkgs as pkgs.<name>
         (import ./pkgs)
         # Nightly Neovim, downloaded from nix-community.cachix.org instead of
-        # built. The overlay's CI builds only its `checks`, which use a stale
-        # nixpkgs from its dev lock, so `packages.<system>.default` is not
-        # cached until that lock is relocked:
-        # https://github.com/nix-community/neovim-nightly-overlay/issues/1405
-        # Once `checks.<system>.neovim` and `packages.<system>.default` have the
-        # same drvPath, use `packages.${...}.default` on the line below.
+        # built. The overlay's CI builds `checks.<system>.neovim`, which is the
+        # same derivation as this package since the overlay relocked its dev
+        # lock: https://github.com/nix-community/neovim-nightly-overlay/issues/1405
         (final: prev: {
-          neovim-nightly = inputs.neovim-nightly-overlay.checks.${final.stdenv.hostPlatform.system}.neovim;
+          neovim-nightly = inputs.neovim-nightly-overlay.packages.${final.stdenv.hostPlatform.system}.default;
         })
       ];
       mkSystem = import ./lib/mksystem.nix {
