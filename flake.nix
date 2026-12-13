@@ -16,11 +16,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    determinate = {
-      url = "https://flakehub.com/f/DeterminateSystems/determinate/3";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.nix.inputs.nixpkgs.follows = "nixpkgs";
-    };
+    # Keep nix-src's own nixpkgs pin so its package matches Determinate's
+    # binary cache. This input ships nix and nix-daemon, not determinate-nixd.
+    nix-src.url = "https://flakehub.com/f/DeterminateSystems/nix-src/3";
 
     # Cross-platform user specific configuration for home directories
     home-manager = {
