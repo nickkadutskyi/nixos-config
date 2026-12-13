@@ -242,7 +242,7 @@ in
       "hazel"
       "jetbrains-toolbox"
       "karabiner-elements"
-      "little-snitch"
+      "little-snitch@6"
       "mullvad-vpn"
       "openusage"
       "pandora"
