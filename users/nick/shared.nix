@@ -61,8 +61,6 @@ in
     pkgs.jq # Parses JSON
     # Manages secrets
     pkgs.sops
-    # Creates age encrypted file from ssh key
-    pkgs.ssh-to-age
     pkgs.tree-sitter
     # To watch commands. The patch keeps styles like ESC[0;32m (used by gh),
     # see https://github.com/sachaos/viddy/pull/208; drop it once that's released.
@@ -273,8 +271,7 @@ in
       lib.hm.dag.entryAfter [ "writeBoundary" ]
         # bash
         ''
-          mkdir -p ${homeDir}/.local/bin ${homeDir}/.local/scripts ${homeDir}/.config/sops/age
-          chmod 700 ${homeDir}/.config/sops/age
+          mkdir -p ${homeDir}/.local/bin ${homeDir}/.local/scripts
           mkdir -p ${homeDir}/.config/fzf ${homeDir}/.config/grep ${homeDir}/.config/ripgrep ${homeDir}/.config/zsh
           ln -sf ${homeDir}/.config/fzf/light.fzfrc ${homeDir}/.config/fzf/fzfrc
           ln -sf ${homeDir}/.config/zsh/zsh-hist-sub-light ${homeDir}/.config/zsh/zsh-hist-sub-theme

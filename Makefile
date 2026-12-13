@@ -50,8 +50,9 @@ BUILDER ?= mba1
 FORCE ?=
 NIXADDR ?=
 
-# x2400's SSH host keys, in its 1Password vault. The host key also decrypts
-# its sops secrets, so a reinstall keeps its identity and its secrets.
+# x2400's SSH host keys, in its 1Password vault. A reinstall puts both back
+# so pinned host keys and the initrd keep working. SOPS uses the machine's
+# own key in /var/lib/sops-nix, not these.
 HOST_KEY := op://$(X2400)/x2400-host/private key?ssh-format=openssh
 INITRD_KEY := op://$(X2400)/x2400-initrd-host/private key?ssh-format=openssh
 

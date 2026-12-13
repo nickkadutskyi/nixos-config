@@ -8,8 +8,8 @@
 #    --colocate` into ~/Developer, or next to existing checkouts in
 #    ~/.config. It never overwrites a checkout, and stops when the two roots
 #    both hold one.
-# 3. Installs this machine's SOPS age keys with nixos-config's init-age.sh.
-#    (The key migration replaces this with `sops-enroll`.)
+# 3. Enrolls this machine's SOPS key with `sops-enroll` and shows the private
+#    recipient changes to review. It does not publish them.
 # 4. Asks before running `switch`, which applies nixos-config-private.
 # It never commits or pushes.
 let
@@ -65,8 +65,11 @@ pkgs.writeShellScriptBin "personal-setup"
       fi
     done
 
-    # 3. SOPS keys.
-    PATH=${pkgs.ssh-to-age}/bin:${pkgs.age}/bin:$PATH "$ROOT/nixos-config/init-age.sh"
+    # 3. This machine's SOPS key. Enrollment writes the private recipient
+    # changes for review; it does not publish them, and a rerun is a no-op
+    # once the machine is registered.
+    say "enrolling this machine's SOPS key (review the private changes; nothing is published)..."
+    (cd "$ROOT/nixos-config-private" && ${pkgs.sops-enroll}/bin/sops-enroll)
 
     # 4. Apply the private configuration.
     read -r -p "Run switch now to apply nixos-config-private? [y/N] " answer </dev/tty

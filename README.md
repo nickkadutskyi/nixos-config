@@ -22,8 +22,8 @@ name as used in the flakes, e.g. `Nicks-MacBook-Air-2`.
 
 1. **1Password:** create a vault named exactly `<Hostname>` and, in it, an
    **SSH Key** item named `<Hostname>` (Ed25519). The vault `Personal-Machine`
-   (SSH key `Personal-Machine`) must exist too; every personal machine shares
-   it. `init-age.sh` derives the machine's age keys from these two keys.
+   (SSH key `Personal-Machine`) is shared by every personal machine. Neither
+   key decrypts secrets: `sops-enroll` gives the machine its own age key.
 2. **This repository:** add the machine:
    - `machines/<Hostname>.nix` (for NixOS also `machines/hardware/<Hostname>.nix`
      from `nixos-generate-config`)
@@ -35,8 +35,8 @@ name as used in the flakes, e.g. `Nicks-MacBook-Air-2`.
      label in `users/nick/personal.nix`, and switch the machines it will log in to.
 3. **nixos-config-private:** add the same entry to its `flake.nix`, and any
    private files for the machine (see its README).
-4. Push both. Secrets shared by personal machines need nothing else: they are
-   encrypted for the `Personal-Machine` key.
+4. Push both. Shared personal secrets need nothing else: `sops-enroll` adds
+   the new machine's key to them.
 
 ## macOS
 
@@ -73,17 +73,18 @@ name as used in the flakes, e.g. `Nicks-MacBook-Air-2`.
 5. Stage 2: run `personal-setup` (as yourself, no sudo). It checks that
    1Password and GitHub over SSH work, clones both repositories with
    `jj git clone --colocate` into `~/Developer` (where `switch` looks for
-   them), installs the age keys with `init-age.sh` and asks before running
-   `switch`. It never commits or pushes and is safe to run again. By hand:
+   them), enrolls this machine's SOPS key and asks before running `switch`.
+   Enrollment writes the private recipient changes for review and never
+   publishes them. It never commits or pushes and is safe to run again. By hand:
    ```sh
    mkdir -p ~/Developer && cd ~/Developer
    jj git clone --colocate git@github.com:nickkadutskyi/nixos-config.git
    jj git clone --colocate git@github.com:nickkadutskyi/nixos-config-private.git
-   ~/Developer/nixos-config/init-age.sh
+   cd nixos-config-private && sops-enroll
    switch
    ```
-   If the vault `<Hostname>` or its SSH key is missing, `init-age.sh` says what
-   to create, installs the personal key anyway, and you run it again afterwards.
+   Review and publish the private recipient changes afterwards so future
+   updates and other machines keep this machine enrolled.
 
 ## NixOS
 
@@ -99,15 +100,17 @@ name as used in the flakes, e.g. `Nicks-MacBook-Air-2`.
 
 ## Installing over SSH
 
-`init-age.sh --ssh <host>` installs a machine's age keys from the machine you
-run it on, where 1Password approves.
+`sops-enroll --ssh <alias> <Hostname>` enrolls a machine from the machine you
+run it on, where 1Password approves. Add `--server` for a server, which gets
+only its own files.
 
 ## x2400 (server)
 
-x2400 decrypts its secrets with its SSH host key, which, with its initrd's host
-key, is kept in its 1Password vault (`x2400-host`, `x2400-initrd-host`). A
-reinstall puts both back, so its secrets, pinned host keys and Rex hosts keep
-working. The [Makefile](Makefile) drives it from a personal machine with
+x2400 decrypts its secrets with its own key in `/var/lib/sops-nix/key.txt`.
+Its SSH host key and its initrd's host key stay in its 1Password vault
+(`x2400-host`, `x2400-initrd-host`). A reinstall puts both back, so pinned
+host keys and Rex hosts keep working. The [Makefile](Makefile) drives it from
+a personal machine with
 nixos-config-private next to this checkout. It needs GNU Make 3.82 or later,
 which Home Manager installs on the Macs ahead of macOS's 3.81; before a Mac's
 first switch, run it as `nix run nixpkgs#gnumake -- <target>`.
@@ -132,14 +135,14 @@ first switch, run it as `nix run nixpkgs#gnumake -- <target>`.
 
 ## Secrets
 
-[sops-nix](https://github.com/Mic92/sops-nix) with age keys derived from SSH
-keys in 1Password (`~/.config/sops/age/keys.txt` holds both):
+[sops-nix](https://github.com/Mic92/sops-nix) with a post-quantum age key per
+machine, in root-only `/var/lib/sops-nix/key.txt`. Nothing under `~/.config/sops`
+decrypts a file.
 
-| Key | 1Password | Decrypts |
+| Key | Where | Decrypts |
 |---|---|---|
-| personal | vault and item `Personal-Machine` | `secrets/personal/`, shared by all personal machines |
-| machine | vault and item `<Hostname>` | files encrypted to that machine, e.g. `secrets/Server-ThinkPad-x240-0/` (x2400 itself decrypts with its SSH host key) |
-| admin | `op://Admin/sops-admin` (a post-quantum age key, never on disk) | every file |
+| machine | `/var/lib/sops-nix/key.txt`, enrolled with `sops-enroll` | `secrets/personal/` and `secrets/<Hostname>/` on a personal machine; `secrets/<Hostname>/` only on a server |
+| admin | `op://Admin/sops-admin` in 1Password, never on disk | every file |
 
 All encrypted files, secret declarations and `.sops.yaml` live in the private
 repository. Run SOPS from its root as `sops-edit`, which adds the admin key
