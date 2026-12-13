@@ -67,8 +67,11 @@ in
   nix.settings = {
     max-jobs = "auto";
     # Reclaim unreferenced paths during builds before free space drops too low.
-    min-free = 40 * 1024 * 1024 * 1024;
-    max-free = 60 * 1024 * 1024 * 1024;
+    # Keep min-free well under what a 256 GB Air normally has free: above it,
+    # every store write starts a GC that can't reach max-free and deletes the
+    # .drv files a deploy has just evaluated.
+    min-free = 15 * 1024 * 1024 * 1024;
+    max-free = 30 * 1024 * 1024 * 1024;
   };
 
   nix.gc = {
