@@ -18,6 +18,9 @@
   # The initrd SSH jump host must be reachable before anyone logs in.
   services.tailscale.enable = true;
 
+  # tailscaled writes split DNS files itself and rejects symlinks outside /etc/resolver.
+  environment.etc."resolver/ts.net".enable = false;
+
   # File sharing without guest access (only logins, over the LAN or Tailscale),
   # and Internet Sharing off: it only ever shared Ethernet to a USB adapter for
   # setting up x2400, and when that adapter is plugged in it hands out DHCP
