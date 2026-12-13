@@ -41,16 +41,30 @@ name as used in the flakes, e.g. `Nicks-MacBook-Air-2`.
 ## macOS
 
 1. Sign in to the Mac App Store for the Homebrew Bundle apps, then `xcode-select --install`.
-2. Install Nix, e.g. with the
-   [Determinate Nix Installer](https://github.com/DeterminateSystems/nix-installer).
+2. On Apple Silicon, install upstream Nix with the official
+   [NixOS Rust installer](https://github.com/NixOS/nix-installer). Run this
+   as yourself; the installer asks for sudo. Open a new terminal afterwards
+   and check that `nix --version` works and `diskutil info /nix` reports an
+   encrypted volume.
+   ```sh
+   curl -sSfL https://channels.nixos.org/nix-latest/nix-installer | sh -s -- install macos --encrypt true --enable-flakes
+   ```
 3. Stage 1, straight from GitHub (no clone needed yet):
    ```sh
-   sudo NIX_CONFIG=$'extra-substituters = https://nix-community.cachix.org\nextra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=' \
-     nix run nix-darwin -- switch --flake github:nickkadutskyi/nixos-config#<Hostname>
+   bootstrap_nix_config=$(cat <<'EOF'
+   extra-substituters = https://install.determinate.systems/ https://nix-community.cachix.org https://cache.numtide.com
+   extra-trusted-public-keys = cache.flakehub.com-3:hJuILl5sVK4iKm86JzgdXW12Y2Hwd5G07qKtHTOcDCM= cache.flakehub.com-4:Asi8qIv291s0aYLyH6IOnr5Kf6+OF14WVjkE6t3xMio= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs= niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=
+   EOF
+   )
+   sudo env NIX_CONFIG="$bootstrap_nix_config" "$(command -v nix)" \
+     run nix-darwin -- switch --flake 'github:nickkadutskyi/nixos-config#<Hostname>'
    ```
-   `NIX_CONFIG` trusts nix-community's cache for this first switch, so nightly
-   Neovim is downloaded instead of built; the configuration trusts it from then
-   on. Without it the switch still works, it just builds Neovim.
+   Replace `<Hostname>` with the machine's flake name. `NIX_CONFIG` enables
+   the public caches for the first switch so Nix and nightly Neovim can
+   download instead of compile. Open a new terminal after switching and
+   check `command -v nix` and `nix --version`: the system profile should now
+   supply the `nix-src` fork. nix-darwin manages both the CLI and its regular
+   `nix-daemon`. Neither `determinate-nixd` nor a FlakeHub login is needed.
    This installs the personal configuration with public caches only. No SOPS
    identity or private checkout is needed. The private switch enables Attic
    for subsequent builds. Publishing also needs a separate Attic login.
@@ -75,10 +89,10 @@ name as used in the flakes, e.g. `Nicks-MacBook-Air-2`.
 
 1. Install NixOS, enable flakes, and copy `/etc/nixos/hardware-configuration.nix`
    into this repository as `machines/hardware/<Hostname>.nix` (step 2 above).
-2. Stage 1, with `NIX_CONFIG` as on macOS:
+2. Stage 1, after defining `bootstrap_nix_config` as in the macOS section:
    ```sh
-   sudo NIX_CONFIG=$'extra-substituters = https://nix-community.cachix.org\nextra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=' \
-     nixos-rebuild switch --flake github:nickkadutskyi/nixos-config#<Hostname>
+   sudo env NIX_CONFIG="$bootstrap_nix_config" \
+     nixos-rebuild switch --flake 'github:nickkadutskyi/nixos-config#<Hostname>'
    ```
 3. Steps 4 and 5 as on macOS. On NixOS the checkouts can also live in
    `~/.config` instead of `~/Developer`.

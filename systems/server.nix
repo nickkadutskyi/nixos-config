@@ -13,28 +13,10 @@
   # Be careful updating this.
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
-  nix = {
-    package = pkgs.nixVersions.latest;
-    # Weekly, hard-link identical files in the store so each is stored once.
-    optimise = {
-      automatic = true;
-      dates = [ "weekly" ];
-    };
-
-    settings = {
-      experimental-features = [
-        "nix-command"
-        "flakes"
-      ];
-      # No keep-outputs/keep-derivations: builds happen on mba1, so garbage
-      # collection may drop build-time dependencies here.
-      trusted-public-keys = [
-        "devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw="
-      ];
-      substituters = [
-        "https://devenv.cachix.org"
-      ];
-    };
+  # Weekly, hard-link identical files in the store so each is stored once.
+  nix.optimise = {
+    automatic = true;
+    dates = [ "weekly" ];
   };
 
   networking.hostName = machine;

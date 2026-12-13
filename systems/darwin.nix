@@ -43,7 +43,7 @@ let
 
       [ -z "$(blocker)" ] || exit 0
       echo "== $(date) optimising, last run $age days ago"
-      /nix/var/nix/profiles/default/bin/nix store optimise &
+      ${config.nix.package}/bin/nix store optimise &
       pid=$!
       # Keeps the Mac from idle-sleeping (and, on AC, from system sleep) until it finishes.
       /usr/bin/caffeinate -i -s -w "$pid" &
@@ -64,24 +64,21 @@ let
   };
 in
 {
-  determinateNix = {
-    # Enable Determinate Nix to handle your Nix configuration rather than nix-darwin
-    enable = true;
-    # Custom settings written to /etc/nix/nix.custom.conf
-    customSettings = {
-      eval-cores = 0;
-      # Project flakes may opt into the devenv cache without daemon trust.
-      extra-trusted-substituters = [ "https://devenv.cachix.org" ];
-      extra-substituters = [
-        "https://nix-community.cachix.org"
-        "https://cache.numtide.com"
-      ];
-      extra-trusted-public-keys = [
-        "devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw="
-        "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
-        "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
-      ];
-    };
+  nix.settings = {
+    max-jobs = "auto";
+    # Reclaim unreferenced paths during builds before free space drops too low.
+    min-free = 40 * 1024 * 1024 * 1024;
+    max-free = 60 * 1024 * 1024 * 1024;
+  };
+
+  nix.gc = {
+    automatic = true;
+    interval = [
+      {
+        Hour = 3;
+        Minute = 15;
+      }
+    ];
   };
 
   system.activationScripts.postActivation.text = ''
@@ -102,13 +99,11 @@ in
   # "Wake for network access" in System Settings (pmset womp).
   networking.wakeOnLan.enable = true;
 
-  # Determinate Nixd garbage collects on its own, but never deletes old system
-  # generations, and each one keeps its store paths alive. Drop the ones older
-  # than 7 days weekly (keeping the newest 5) and let Determinate collect what
-  # they held; Determinate advises against running a second collector. launchd
-  # runs a missed interval when the Mac wakes.
+  # Drop system generations older than 7 days weekly (keeping the newest 5),
+  # so daily GC can reclaim what they held. launchd runs a missed calendar
+  # interval when the Mac wakes.
   launchd.daemons.prune-system-generations = {
-    path = [ "/nix/var/nix/profiles/default/bin" ];
+    path = [ config.nix.package ];
     script = "${pkgs.prune-generations}/bin/prune-generations /nix/var/nix/profiles/system 7 5";
     serviceConfig = {
       StartCalendarInterval = [
@@ -150,28 +145,6 @@ in
       KbdInteractiveAuthentication no
       PermitRootLogin no
     '';
-  };
-
-  # Pin the system registry to this configuration's locked nixpkgs input.
-  environment.etc."nix/registry.json".text = builtins.toJSON {
-    version = 2;
-    flakes = [
-      {
-        from = {
-          type = "indirect";
-          id = "nixpkgs";
-        };
-        to = {
-          type = "path";
-          path = inputs.nixpkgs.outPath;
-          inherit (inputs.nixpkgs) narHash;
-        }
-        // lib.optionalAttrs (inputs.nixpkgs ? rev) {
-          inherit (inputs.nixpkgs) rev;
-        };
-        exact = true;
-      }
-    ];
   };
 
   environment.systemPackages = [ pkgs.neovim-nightly ];

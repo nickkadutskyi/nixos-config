@@ -10,25 +10,9 @@
   ...
 }:
 {
-  nix = {
-    package = pkgs.nixVersions.latest;
-    settings = {
-      experimental-features = [
-        "nix-command"
-        "flakes"
-      ];
-      keep-outputs = true;
-      keep-derivations = true;
-      trusted-public-keys = [
-        "devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw="
-        "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
-      ];
-      substituters = [
-        "https://devenv.cachix.org"
-        # pkgs.neovim-nightly
-        "https://nix-community.cachix.org"
-      ];
-    };
+  nix.settings = {
+    keep-outputs = true;
+    keep-derivations = true;
   };
   # After the first switch run once:
   #   sudo tailscale up
