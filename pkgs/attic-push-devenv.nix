@@ -8,31 +8,12 @@ pkgs.writeShellApplication {
   name = "attic-push-devenv";
   runtimeInputs = [
     pkgs.attic-client
-    pkgs.gnugrep
+    pkgs.devenv-profile
   ];
   text = ''
     cache="''${ATTIC_CACHE:-nick-main}"
 
-    flakedir=""
-    for dir in "$PWD" "$PWD/nix"; do
-      if [ -f "$dir/flake.nix" ] && grep -q devenv "$dir/flake.nix"; then
-        flakedir=$dir
-        break
-      fi
-    done
-    if [ -z "$flakedir" ]; then
-      echo "attic-push-devenv: no devenv flake.nix in $PWD or $PWD/nix" >&2
-      exit 1
-    fi
-
-    # The profile keeps the shell from being garbage collected.
-    state="''${XDG_STATE_HOME:-$HOME/.local/state}/attic-push-devenv"
-    mkdir -p "$state"
-    profile="$state/$(basename "$PWD")"
-
-    echo "==> $(basename "$PWD")"
-    # devenv takes DEVENV_ROOT from the directory it is evaluated in.
-    nix print-dev-env --impure --profile "$profile" "path:$flakedir" >/dev/null
+    profile=$(DEVENV_PROFILE_DIR="''${XDG_STATE_HOME:-$HOME/.local/state}/attic-push-devenv" devenv-profile)
     attic push "$cache" "$profile"
   '';
 }
