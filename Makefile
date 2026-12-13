@@ -91,10 +91,15 @@ fi
 endef
 
 # Builds NAME's system on BUILDER and sets $out. The out-link keeps it there.
+# nix copy evaluates and copies the derivations in one process: Nix keeps a
+# temporary GC root on each .drv it writes until that process exits, so a
+# garbage collection here can't delete them before BUILDER has them, and
+# nothing is left rooted afterwards. --no-eval-cache makes it write them:
+# the cache can return a drvPath whose .drv files were already collected.
 define build_system
 $(public_override)
 drv=$$(nix eval --raw $${override[@]+"$${override[@]}"} "$(SYSTEM).drvPath")
-nix copy --derivation --to ssh-ng://$(BUILDER) "$$drv"
+nix copy --no-eval-cache --derivation --to ssh-ng://$(BUILDER) $${override[@]+"$${override[@]}"} "$(SYSTEM)"
 out=$$(ssh $(BUILDER) "nix build --print-out-paths --out-link .cache/$(HOST)-system '$$drv^*'")
 echo "built $$out on $(BUILDER)"
 endef
