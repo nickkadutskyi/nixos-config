@@ -3,8 +3,6 @@
 # don't depend on module config; a script that does (e.g. select-project,
 # which reads Home Manager settings) stays next to its module.
 final: prev: {
-  attic-backfill = import ./attic-backfill.nix { pkgs = final; };
-  attic-push-devenv = import ./attic-push-devenv.nix { pkgs = final; };
   aws_cd_deployments = import ./aws_cd_deployments.nix { pkgs = final; };
   aws_ec2_instances = import ./aws_ec2_instances.nix { pkgs = final; };
   devenv-profile = import ./devenv-profile.nix { pkgs = final; };
