@@ -65,8 +65,9 @@ name as used in the flakes, e.g. `Nicks-MacBook-Air-2`.
    supply the `nix-src` fork. nix-darwin manages both the CLI and its regular
    `nix-daemon`. Neither `determinate-nixd` nor a FlakeHub login is needed.
    This installs the personal configuration with public caches only. No SOPS
-   identity or private checkout is needed. The private switch enables Attic
-   for subsequent builds. Publishing also needs a separate Attic login.
+   identity or private checkout is needed. The private switch enables the
+   Xilo cache for subsequent builds. Publishing also needs the machine's own
+   Xilo publisher token (see nixos-config-private's README).
 4. Open **1Password**, sign in, and in Settings > Developer turn on **Use the
    SSH agent** and **Integrate with 1Password CLI**.
 5. Stage 2: run `personal-setup` (as yourself, no sudo). It checks that
@@ -114,7 +115,7 @@ nixos-config-private next to this checkout. It needs GNU Make 3.82 or later,
 which Home Manager installs on the Macs ahead of macOS's 3.81; before a Mac's
 first switch, run it as `nix run nixpkgs#gnumake -- <target>`.
 
-- `make x2400/deploy` (or `make deploy`): build x2400 on mba1, push to Attic,
+- `make x2400/deploy` (or `make deploy`): build x2400 on mba1, push to Xilo,
   switch. `BUILDER=x2400` builds on x2400 itself when mba1 is away. `make
   deploy HOST=<ssh alias> NAME=<nixosConfiguration>` deploys another NixOS host
   the same way. It stops when the host's hostname isn't `NAME`; `FORCE=1`

@@ -46,8 +46,6 @@ NAME ?= $(X2400)
 SYSTEM = path:$(PRIVATE)\#nixosConfigurations.$(NAME).config.system.build.toplevel
 # x86_64-linux machine that builds the system, so the host keeps serving.
 BUILDER ?= mba1
-# Set DEPLOY_CACHE=attic to deploy through Attic during the rollback window.
-DEPLOY_CACHE ?= xilo
 # Non-empty: deploy NAME to HOST even when HOST's hostname is something else.
 FORCE ?=
 NIXADDR ?=
@@ -118,15 +116,11 @@ build:
 	nix build --no-link --print-out-paths $${override[@]+"$${override[@]}"} "path:$(FLAKE)#$$attr"
 
 # Deploys the private checkout as it is, uncommitted changes included. The
-# host fetches the system from the selected cache; -t lets sudo ask there
-# (x2400 doesn't). Each nixosConfiguration is named after its host's
-# hostname, so a mismatch means HOST was set without NAME (or the reverse).
+# host fetches the system from Xilo; -t lets sudo ask there (x2400
+# doesn't). Each nixosConfiguration is named after its host's hostname, so a
+# mismatch means HOST was set without NAME (or the reverse).
 deploy: require-private
-	case "$(DEPLOY_CACHE)" in
-	  xilo)  cache=https://xilo.kdtsk.com/c/nick/nick-main; push='xilo-publish push nick/nick-main' ;;
-	  attic) cache=https://cache.kdtsk.com/nick-main; push='attic push nick-main' ;;
-	  *) echo 'DEPLOY_CACHE must be xilo or attic' >&2; exit 2 ;;
-	esac
+	cache=https://xilo.kdtsk.com/c/nick/nick-main
 	remote=$$(ssh $(HOST) hostname)
 	if [ "$$remote" != "$(NAME)" ]; then
 	  if [ -z "$(FORCE)" ]; then
@@ -139,7 +133,7 @@ deploy: require-private
 	# A host that builds for itself (BUILDER=$(HOST), e.g. x2400 with mba1
 	# away) already has the complete build in its local store.
 	if [ "$(BUILDER)" != "$(HOST)" ]; then
-	  ssh $(BUILDER) "$$push '$$out'"
+	  ssh $(BUILDER) "xilo-publish push nick/nick-main '$$out'"
 	  ssh -t $(HOST) "sudo nix path-info --store '$$cache' --option narinfo-cache-negative-ttl 0 '$$out'"
 	fi
 	# Activates in its own systemd unit, as nixos-rebuild and `switch` do, so a
