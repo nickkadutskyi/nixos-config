@@ -21,9 +21,8 @@ name as used in the flakes, e.g. `Nicks-MacBook-Air-2`.
 ## Before you start (on a machine that's already set up)
 
 1. **1Password:** create a vault named exactly `<Hostname>` and, in it, an
-   **SSH Key** item named `<Hostname>` (Ed25519). The vault `Personal-Machine`
-   (SSH key `Personal-Machine`) is shared by every personal machine. Neither
-   key decrypts secrets: `sops-enroll` gives the machine its own age key.
+   **SSH Key** item named `<Hostname>` (Ed25519). This key is for SSH login
+   only; `sops-enroll` gives the machine its own age key for secrets.
 2. **This repository:** add the machine:
    - `machines/<Hostname>.nix` (for NixOS also `machines/hardware/<Hostname>.nix`
      from `nixos-generate-config`)
