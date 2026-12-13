@@ -45,6 +45,8 @@
     pkgs.xclip
     pkgs.tree-sitter
     pkgs.clang
+    # The Macs get Codex from Homebrew
+    inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.codex
   ];
 
   programs._1password.enable = true;
