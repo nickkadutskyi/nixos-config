@@ -168,7 +168,6 @@
             sops-edit
             sops-enroll
             xilo
-            xilo-backfill
             ;
         }
       );

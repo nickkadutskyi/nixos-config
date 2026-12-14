@@ -12,7 +12,6 @@ final: prev: {
   sops-edit = import ./sops-edit.nix { pkgs = final; };
   sops-enroll = import ./sops-enroll.nix { pkgs = final; };
   switch = import ./switch.nix { pkgs = final; };
-  xilo-backfill = import ./xilo-backfill.nix { pkgs = final; };
   tizen = import ./tizen.nix { pkgs = final; };
   tizen-sdb = import ./tizen-sdb.nix { pkgs = final; };
 }
