@@ -97,6 +97,9 @@
     # ours would build them locally.
     llm-agents.url = "github:numtide/llm-agents.nix";
 
+    # Keep the release’s own nixpkgs pin to match the upstream binary cache.
+    xilo.url = "github:stubbedev/xilo/v2.0.5";
+
     # Env management
     direnv-instant = {
       url = "github:Mic92/direnv-instant";
@@ -114,6 +117,9 @@
       overlays = [
         # Local packages from ./pkgs as pkgs.<name>
         (import ./pkgs)
+        (final: prev: {
+          xilo = inputs.xilo.packages.${final.stdenv.hostPlatform.system}.default;
+        })
         # Nightly Neovim, downloaded from nix-community.cachix.org instead of
         # built. The overlay's CI builds `checks.<system>.neovim`, which is the
         # same derivation as this package since the overlay relocked its dev
