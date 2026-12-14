@@ -31,6 +31,7 @@ in
         "https://install.determinate.systems/"
         "https://nix-community.cachix.org"
         "https://cache.numtide.com"
+        "https://xilos.dev/c/stubbedev/main"
       ]
       ++ lib.optional isLinux devenvCache;
       # On macOS, projects may opt in without enabling this cache globally.
@@ -40,6 +41,7 @@ in
         "cache.flakehub.com-4:Asi8qIv291s0aYLyH6IOnr5Kf6+OF14WVjkE6t3xMio="
         "devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw="
         "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
+        "xilos.dev/stubbedev/main-1:397R6S49v/FSvP+mZ3HlKrVN1KXhgzHIEIHxA/UuG6Y="
         "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
       ];
     };
