@@ -62,6 +62,23 @@
 
   [template-aliases]
   "format_timestamp(timestamp)" = "timestamp.ago()"
+  # Bold the Conventional Commits type, e.g. "feat(scope)!:", in one-line summaries.
+  "format_commit_description_summary(commit)" = """
+  if(commit.description(),
+    format_conventional_subject(commit.description().first_line()),
+    label(if(commit.empty(), "empty"), description_placeholder),
+  )
+  """
+  "format_conventional_subject(line)" = """
+  if(line.match(regex:'^[a-z]+(\\([^)]*\\))?!?:'),
+    label("conventional_type", line.match(regex:'^[a-z]+(\\([^)]*\\))?!?:'))
+      ++ line.remove_prefix(line.match(regex:'^[a-z]+(\\([^)]*\\))?!?:')),
+    line,
+  )
+  """
+
+  [colors]
+  "conventional_type" = { bold = true }
 
   [ui]
   default-command = "log"
