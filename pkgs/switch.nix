@@ -1,6 +1,7 @@
 { pkgs, ... }:
 # Switches this machine (nix-darwin or NixOS) to nixos-config-private, run as
-# `switch` (`switch --dry-run` only reports what it would do). It asks for sudo
+# `switch` (`switch --dry-run` only reports what it would do; `switch --yes`
+# activates even an unchanged system without asking). It asks for sudo
 # itself, only to activate. Fetching runs as you with your environment, so ssh
 # picks the right agent: 1Password locally, the forwarded one over SSH.
 # `sudo switch` still works, but sudo drops SSH_CONNECTION and SSH_AUTH_SOCK,
@@ -19,8 +20,10 @@
 #    untracked in git, and git+file: would leave them out of the build.
 #    (A path: override has no commit, so the system shows no
 #    configurationRevision.)
-# 3. Shows what changes against the running system (`nvd diff`), then sets the
+# 3. Shows what changes against the running system (`dix diff`), then sets the
 #    system profile and activates it, like darwin-rebuild or nixos-rebuild.
+#    When the build is the system already running, it asks first (unless
+#    --yes), and without a terminal it skips activating.
 #
 # Both checkouts are looked up in ~/Developer, then in ~/.config, where the
 # NixOS machines keep them.
@@ -31,6 +34,7 @@ let
   jj = "${pkgs.jujutsu}/bin/jj";
   jq = "${pkgs.jq}/bin/jq";
   timeout = "${pkgs.coreutils}/bin/timeout";
+  readlink = "${pkgs.coreutils}/bin/readlink";
   onePasswordAgent =
     if pkgs.stdenv.hostPlatform.isDarwin then
       "Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
@@ -43,14 +47,17 @@ pkgs.writeShellScriptBin "switch"
     set -euo pipefail
 
     DRY_RUN=0
-    case "''${1:-}" in
-      --dry-run) DRY_RUN=1 ;;
-      "") ;;
-      *)
-        echo "usage: switch [--dry-run]" >&2
-        exit 2
-        ;;
-    esac
+    YES=0
+    for arg in "$@"; do
+      case "$arg" in
+        --dry-run) DRY_RUN=1 ;;
+        -y | --yes) YES=1 ;;
+        *)
+          echo "usage: switch [--dry-run] [-y|--yes]" >&2
+          exit 2
+          ;;
+      esac
+    done
 
     RED='\033[0;31m'
     YELLOW='\033[1;33m'
@@ -269,8 +276,25 @@ pkgs.writeShellScriptBin "switch"
 
     say "building $TARGET..."
     OUT=$(as_user "$NIX" build --out-link "$LINK_DIR/system" --print-out-paths "$TARGET" "''${OVERRIDE[@]}")
-    if [ -e /run/current-system ]; then
-      ${pkgs.nvd}/bin/nvd diff /run/current-system "$OUT" || warn "nvd diff failed, activating anyway"
+    CURRENT=$(${readlink} -e /run/current-system 2>/dev/null) || CURRENT=""
+    if [ "$CURRENT" != "$OUT" ]; then
+      if [ -n "$CURRENT" ]; then
+        ${pkgs.dix}/bin/dix diff "$CURRENT" "$OUT" || warn "dix diff failed"
+      fi
+    elif [ "$YES" -eq 0 ]; then
+      say "this machine already runs $OUT"
+      if [ ! -t 0 ]; then
+        say "not activating it again (pass --yes to)"
+        exit 0
+      fi
+      read -r -p "Activate it again? [y/N] " answer || answer=""
+      case "$answer" in
+        [yY] | [yY][eE][sS]) ;;
+        *)
+          say "not activated"
+          exit 0
+          ;;
+      esac
     fi
     say "activating $OUT..."
     as_root "$NIX_ENV" -p /nix/var/nix/profiles/system --set "$OUT"
