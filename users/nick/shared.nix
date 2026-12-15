@@ -74,7 +74,6 @@ in
   home.sessionVariables = {
     LANG = "en_US.UTF-8";
     LC_CTYPE = "en_US.UTF-8";
-    LC_ALL = "en_US.UTF-8";
     EDITOR = "nvim";
     VISUAL = "nvim";
     # Checks if any nerdfont is installed
@@ -433,7 +432,7 @@ in
           owner = "trystan2k";
           repo = "zsh-tab-title";
           rev = "5e56b9e2d4fdb042b979fee75de6bfa4aa80a8a1";
-          sha256 = "sha256-EbgHIH1EeaoES+w14kVynomUrmyOahFnxMgzrI1mOig="; # Replace with correct hash
+          sha256 = "sha256-EbgHIH1EeaoES+w14kVynomUrmyOahFnxMgzrI1mOig=";
         };
       }
     ];
