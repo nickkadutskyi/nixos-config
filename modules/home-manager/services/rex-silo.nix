@@ -10,8 +10,7 @@ let
   darwin = pkgs.stdenv.hostPlatform.isDarwin;
   home = config.home.homeDirectory;
   silo = lib.getExe pkgs.silo-agent;
-  configDir =
-    if darwin then "${home}/Library/Application Support/silo" else "${config.xdg.configHome}/silo";
+  configDir = if darwin then "${home}/Library/Application Support/silo" else "${config.xdg.configHome}/silo";
   socket = "${home}/.silo/agent.sock";
   keys = "${home}/.ssh/silo";
 
