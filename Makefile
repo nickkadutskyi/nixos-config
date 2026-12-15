@@ -150,6 +150,21 @@ deploy: require-private
 	  && sudo systemd-run -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER --collect --no-ask-password \
 	    --pipe --quiet --service-type=exec --unit=nixos-rebuild-switch-to-configuration \
 	    $$out/bin/switch-to-configuration switch"
+	# Rex's home-manager module keeps rex.service running across a switch
+	# (X-SwitchMethod=keep-old), since restarting it ends the programs in its
+	# panes. So say when it still runs an older Rex than its unit. ExecStart
+	# reads "{ path=/nix/store/...-rex-VERSION/bin/rex ; argv[]=... }".
+	rex=$$(ssh $(HOST) 'pid=$$(systemctl --user show rex.service -p MainPID --value 2>/dev/null); \
+	  [ "$${pid:-0}" != 0 ] || exit 0; want=$$(systemctl --user show rex.service -p ExecStart --value); \
+	  want=$${want#*path=}; echo "$$(readlink /proc/$$pid/exe) $${want%% *}"') || rex=""
+	read -r running wanted <<<"$$rex" || true
+	if [ -n "$${running:-}" ] && [ -n "$${wanted:-}" ] && [ "$$running" != "$$wanted" ]; then
+	  rex_name() { local d=$${1%/bin/rex}; d=$${d##*/}; echo "$${d#*-}"; }
+	  echo "rex.service on $(HOST) still runs $$(rex_name "$$running"), not $$(rex_name "$$wanted")." >&2
+	  echo "  Restarting it ends the programs in $(HOST)'s Rex panes; they come back with new shells." >&2
+	  echo "  When nothing there needs to keep running, run:" >&2
+	  echo "    ssh $(HOST) systemctl --user restart rex.service" >&2
+	fi
 
 x2400/deploy: override HOST := x2400
 x2400/deploy: override NAME := $(X2400)
