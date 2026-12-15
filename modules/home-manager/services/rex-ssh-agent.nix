@@ -11,6 +11,7 @@
 let
   cfg = config.services.rex-ssh-agent;
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+  silo = import ./rex-silo.nix { inherit config lib pkgs; };
 
   # The forwarder reads claims from the Rex action below through one FIFO per
   # host it watches.
@@ -303,6 +304,7 @@ let
   # Signs with the forwarded agent when there is one, else with this
   # machine's signer.
   signer = pkgs.writeShellScript "rex-ssh-sign" ''
+    ${lib.optionalString cfg.receive.silo silo.sign}
     if ${forwardedAgent}; then
       exec ${pkgs.openssh}/bin/ssh-keygen "$@"
     fi
@@ -357,6 +359,7 @@ in
     };
 
     receive = {
+      silo = lib.mkEnableOption "Silo signing and GitHub authentication from iOS-owned Rex panes";
       enable = lib.mkEnableOption "ssh, git and jj signing using an agent another machine forwards, through Rex or ssh -A";
       key = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
@@ -377,6 +380,7 @@ in
   };
 
   config = lib.mkMerge [
+    (lib.mkIf (cfg.receive.enable && cfg.receive.silo) silo.config)
     (lib.mkIf cfg.forward.enable {
       assertions = [
         {

@@ -28,6 +28,39 @@ text file and pastes its shell-quoted path. `Cmd+Option+Shift+J` opens that file
 with the default macOS app. These actions require a local macOS Rex server;
 files remain in its temporary directory for subsequent use.
 
+## Signing and GitHub from Rex on iPhone
+
+Home Manager installs [Silo](https://github.com/leros1337/silo) on the two
+Macs and the Linux Air. Its user service stays idle until the first setup.
+Do this once per machine from a terminal you can scan with the phone.
+
+1. Create two Secure Enclave P-256 keys in Silo named `github` and `signing`.
+   Use the same phone keys on all three machines.
+2. Run `rex-silo-setup`. It initializes Silo with its default public relay,
+   starts the managed service and displays a pairing QR code. Scan it in
+   Silo, compare the codes on both screens, then confirm in the terminal.
+   Skip Silo's own service and SSH config installers. Home Manager owns both.
+3. Register `~/.ssh/silo/github.pub` on GitHub as an authentication key and
+   `~/.ssh/silo/signing.pub` as a signing key. This only needs doing once.
+   For local verification, check the signing fingerprint against the phone,
+   then add the public key as a second line for the same email in
+   [allowed_signers](../git/allowed_signers) and rebuild. Keep the desktop key.
+4. Run `rex-ssh-agent-select` in the pane. Expect `mobile` when the owner is
+   a connected iOS app. Check `ssh -G github.com | grep ^identityagent` for
+   the Silo socket. Try `git ls-remote origin HEAD` in a GitHub SSH checkout.
+
+The selector checks the current block at the start of a request. Unowned
+panes, failed lookups, desktop clients, plain SSH and `NO1P` keep the usual
+desktop route. For a background process with a stale `REX_BLOCK`, override
+one command with `REX_SSH_MODE=mobile git fetch` or `REX_SSH_MODE=desktop jj
+commit`. The override selects a route and still requires the agent's approval.
+
+Mobile mode routes the usual Git and jj signing key and direct SSH connections
+to `github.com` or `ssh.github.com`. Other signing keys and deploy aliases
+keep their existing configuration. The session's Mac forward remains in
+place. If the phone is unavailable, check `silo-agent status` and use
+`rex-silo-setup --keys-only` to refresh public files after renaming keys.
+
 ## Conversion limits
 
 The public Lua API does not configure typography or persistent client themes.

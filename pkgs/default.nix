@@ -9,6 +9,7 @@ final: prev: {
   list-projects = import ./list-projects.nix { pkgs = final; };
   personal-setup = import ./personal-setup.nix { pkgs = final; };
   prune-generations = import ./prune-generations.nix { pkgs = final; };
+  silo-agent = import ./silo-agent.nix { pkgs = final; };
   sops-edit = import ./sops-edit.nix { pkgs = final; };
   sops-enroll = import ./sops-enroll.nix { pkgs = final; };
   switch = import ./switch.nix { pkgs = final; };
