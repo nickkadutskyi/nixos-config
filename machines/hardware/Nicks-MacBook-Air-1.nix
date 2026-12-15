@@ -51,7 +51,12 @@
   };
 
   swapDevices = [
-    { device = "/dev/mapper/luks-3f43ec5d-e1b1-4e37-b8a5-3eef888b9d29"; }
+    {
+      device = "/dev/mapper/luks-3f43ec5d-e1b1-4e37-b8a5-3eef888b9d29";
+      # Swap sends no discards without this, so the LUKS allowDiscards in
+      # Nicks-MacBook-Air-1.nix would pass nothing through.
+      discardPolicy = "both";
+    }
   ];
 
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
