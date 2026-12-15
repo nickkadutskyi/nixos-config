@@ -267,22 +267,21 @@ in
   };
 
   home.activation = {
-    init =
-      lib.hm.dag.entryAfter [ "writeBoundary" ] (
-        # bash
-        ''
-          mkdir -p ${homeDir}/.local/bin ${homeDir}/.local/scripts
-          mkdir -p ${homeDir}/.config/fzf ${homeDir}/.config/grep ${homeDir}/.config/ripgrep ${homeDir}/.config/zsh
-        ''
-        # services.tool-theme links these to match the appearance; elsewhere use light
-        + lib.optionalString (!config.services.tool-theme.enable) ''
-          ln -sf ${homeDir}/.config/fzf/light.fzfrc ${homeDir}/.config/fzf/fzfrc
-          ln -sf ${homeDir}/.config/zsh/zsh-hist-sub-light ${homeDir}/.config/zsh/zsh-hist-sub-theme
-          ln -sf ${homeDir}/.config/zsh/zsh-theme-light ${homeDir}/.config/zsh/zsh-theme-theme
-          ln -sf ${homeDir}/.config/grep/grep-colors-light ${homeDir}/.config/grep/grep-theme
-          ln -sf ${homeDir}/.config/ripgrep/.ripgreprc-light ${homeDir}/.config/ripgrep/.ripgreprc
-        ''
-      );
+    init = lib.hm.dag.entryAfter [ "writeBoundary" ] (
+      # bash
+      ''
+        mkdir -p ${homeDir}/.local/bin ${homeDir}/.local/scripts
+        mkdir -p ${homeDir}/.config/fzf ${homeDir}/.config/grep ${homeDir}/.config/ripgrep ${homeDir}/.config/zsh
+      ''
+      # services.tool-theme links these to match the appearance; elsewhere use light
+      + lib.optionalString (!config.services.tool-theme.enable) ''
+        ln -sf ${homeDir}/.config/fzf/light.fzfrc ${homeDir}/.config/fzf/fzfrc
+        ln -sf ${homeDir}/.config/zsh/zsh-hist-sub-light ${homeDir}/.config/zsh/zsh-hist-sub-theme
+        ln -sf ${homeDir}/.config/zsh/zsh-theme-light ${homeDir}/.config/zsh/zsh-theme-theme
+        ln -sf ${homeDir}/.config/grep/grep-colors-light ${homeDir}/.config/grep/grep-theme
+        ln -sf ${homeDir}/.config/ripgrep/.ripgreprc-light ${homeDir}/.config/ripgrep/.ripgreprc
+      ''
+    );
   };
 
   #---------------------------------------------------------------------
