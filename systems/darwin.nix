@@ -50,9 +50,8 @@ let
       while kill -0 "$pid" 2>/dev/null; do
         sleep 60
         reason=$(blocker)
-        if [ -n "$reason" ]; then
+        if [ -n "$reason" ] && kill "$pid" 2>/dev/null; then
           echo "== $(date) stopping: $reason"
-          kill "$pid"
           wait "$pid" || true
           exit 0
         fi
