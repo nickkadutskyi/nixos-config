@@ -250,6 +250,8 @@ in
     "zsh/zsh-theme-dark".text = builtins.readFile ./zsh/zsh-theme-dark;
     "tmux/tmux.conf".text = builtins.readFile ./tmux/tmux.conf;
     "vim/vimrc".source = ../../modules/home-manager/tools/development/vim/vimrc;
+    # Neovim config is a project in ~/Developer; a string path keeps it editable
+    "nvim".source = config.lib.file.mkOutOfStoreSymlink "${homeDir}/Developer/nvim";
   };
 
   home.file = {
