@@ -57,6 +57,7 @@ in
     # Fuzzy finder
     pkgs.fzf
     pkgs.jq # Parses JSON
+    pkgs.rom # Shows Nix build progress, e.g. in `make deploy`
     # Manages secrets
     pkgs.sops
     pkgs.tree-sitter
