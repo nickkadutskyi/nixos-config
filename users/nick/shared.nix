@@ -52,12 +52,10 @@ in
 
     # Simple, modern and secure encryption tool
     pkgs.age
-    pkgs.awscli2
     # Feature–rich alternative to ls
     pkgs.eza
     # Fuzzy finder
     pkgs.fzf
-    pkgs.google-cloud-sdk
     pkgs.jq # Parses JSON
     # Manages secrets
     pkgs.sops
