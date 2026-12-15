@@ -90,7 +90,15 @@ if [ -n "$$why" ]; then
 fi
 endef
 
-# Builds NAME's system on BUILDER and sets $out. The out-link keeps it there.
+# Shows the progress of a Nix command that runs with --log-format
+# internal-json and pipes its stderr here, as `switch` does: rom draws it
+# locally, so the remote host doesn't need rom. Determinate Nix adds tracing
+# records (types 10113 and 10114) that rom ignores with a warning, so they're
+# dropped first. Before a switch puts rom on PATH, it runs from nixpkgs.
+ROM = grep --line-buffered -v '"type":1011[34][,}]' | $(or $(shell command -v rom),nix run nixpkgs\#rom --)
+
+# Builds NAME's system on BUILDER and sets $out. The out-link keeps it there,
+# and gives the path, since rom takes the build's output.
 # nix copy evaluates and copies the derivations in one process: Nix keeps a
 # temporary GC root on each .drv it writes until that process exits, so a
 # garbage collection here can't delete them before BUILDER has them, and
@@ -100,7 +108,8 @@ define build_system
 $(public_override)
 drv=$$(nix eval --raw $${override[@]+"$${override[@]}"} "$(SYSTEM).drvPath")
 nix copy --no-eval-cache --derivation --to ssh-ng://$(BUILDER) $${override[@]+"$${override[@]}"} "$(SYSTEM)"
-out=$$(ssh $(BUILDER) "nix build --print-out-paths --out-link .cache/$(HOST)-system '$$drv^*'")
+ssh $(BUILDER) "nix build --log-format internal-json --out-link .cache/$(HOST)-system '$$drv^*'" 2>&1 | $(ROM)
+out=$$(ssh $(BUILDER) "readlink -e .cache/$(HOST)-system")
 echo "built $$out on $(BUILDER)"
 endef
 
@@ -141,12 +150,14 @@ deploy: require-private
 	  ssh $(BUILDER) "xilo-publish push nick/nick-main '$$out'"
 	  ssh -t $(HOST) "sudo nix path-info --store '$$cache' --option narinfo-cache-negative-ttl 0 '$$out'"
 	fi
+	# Fetches the system with rom showing the downloads. Without -t, so its log
+	# comes back on its own; sudo doesn't ask on x2400.
+	ssh $(HOST) "sudo -n nix-store --realise --log-format internal-json --option max-jobs 0 --option builders '' \
+	  --option require-sigs true --option narinfo-cache-negative-ttl 0 \
+	  --option substituters '$$cache https://cache.nixos.org/' --option extra-substituters '' '$$out' 2>&1 >/dev/null" | $(ROM)
 	# Activates in its own systemd unit, as nixos-rebuild and `switch` do, so a
 	# dropped SSH connection can't stop it halfway.
-	ssh -t $(HOST) "sudo nix-store --realise --option max-jobs 0 --option builders '' \
-	  --option require-sigs true --option narinfo-cache-negative-ttl 0 \
-	  --option substituters '$$cache https://cache.nixos.org/' --option extra-substituters '' '$$out' >/dev/null \
-	  && sudo nix-env -p /nix/var/nix/profiles/system --set $$out \
+	ssh -t $(HOST) "sudo nix-env -p /nix/var/nix/profiles/system --set $$out \
 	  && sudo systemd-run -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER --collect --no-ask-password \
 	    --pipe --quiet --service-type=exec --unit=nixos-rebuild-switch-to-configuration \
 	    $$out/bin/switch-to-configuration switch"
