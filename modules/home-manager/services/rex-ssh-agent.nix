@@ -20,6 +20,7 @@ let
     name = "rex-ssh-agent-forward";
     runtimeInputs = [
       pkgs.coreutils
+      pkgs.gnugrep
       pkgs.jq
     ];
     text = ''
@@ -49,8 +50,12 @@ let
       # others.
       poll() { rex --timeout 10s "$@"; }
       # claims maps a session to the client that claimed one of its blocks
-      # since the last check, or to "self" for the claim command.
-      declare -A forwarder=() carried=() claims=()
+      # since its last successful check, or to "self" for the claim command.
+      declare -A forwarder=() carried=() claims=() expires=()
+
+      forget() {
+        unset 'claims[$1]' 'expires[$1]'
+      }
 
       # Whether pid is a forwarder this loop started that still runs. Only
       # running background jobs count: PIDs wrap within minutes here, so a
@@ -71,8 +76,14 @@ let
           '[.clients[] | select(.info.kind == "app" and .info.label == $label) | .client_id]' <<<"$clients")
         apps=$(jq -c '[.clients[] | select(.info.kind == "app") | .client_id]' <<<"$clients")
         # Its warning about orphaned forwards would repeat every check.
-        forwards=$(poll "''${server[@]}" forward ls --json 2>/dev/null) || return
+        forwards=$(poll "''${server[@]}" forward ls -A --json 2>/dev/null) || return
         sessions=$(poll "''${server[@]}" ls --json | jq -r '.sessions[].session_id') || return
+
+        # Manual claims are broadcast. Drop those for other hosts, but keep
+        # this host's claims if reading an individual session fails.
+        for session in "''${!claims[@]}"; do
+          if ! grep -Fxq -- "$session" <<<"$sessions"; then forget "$session"; fi
+        done
 
         for session in $sessions; do
           key="$host $session"
@@ -86,7 +97,11 @@ let
           active=$(jq --arg self "$self" \
             'map(select(.state == "active") | .client_label == $self) | first' <<<"$agentForwards")
 
-          claim=''${claims[$session]:-}
+          claim=
+          if (( EPOCHSECONDS < ''${expires[$session]:-0} )); then
+            claim=''${claims[$session]}
+          fi
+          forget "$session"
           why=
           if [ "$claim" = self ]; then
             why="the claim command asked for it"
@@ -154,11 +169,13 @@ let
         done
       }
 
-      # Records a claim line, "claim SESSION CLIENT", for the next check.
+      # Timestamp at the source so time spent queued or asleep counts too.
       # Keep an explicit "self" claim if another event arrives in the same burst.
       note() {
-        if [ "$1" = claim ] && [ -n "$2" ] && [ -n "$3" ] && [ "''${claims[$2]:-}" != self ]; then
+        if [ "$1" = claim ] && [ -n "$2" ] && [ -n "$3" ] && [[ $4 =~ ^[0-9]+$ ]] &&
+          { [ "$3" = self ] || [ "''${claims[$2]:-}" != self ] || (( EPOCHSECONDS >= expires[$2] )); }; then
           claims[$2]=$3
+          expires[$2]=$(( $4 + 30 ))
         fi
       }
 
@@ -198,9 +215,9 @@ let
               | if .payload.event.type == "block_owner_changed"
                   and (.payload.event.payload.reason | IN("take", "create"))
                   and .payload.event.payload.owner != null
-                then "claim \(.payload.session_id) \(.payload.event.payload.owner)"
+                then "claim \(.payload.session_id) \(.payload.event.payload.owner) \(now | floor)"
                 else "check" end' &
-            # The claim command writes "claim SESSION self" here.
+            # The claim command writes "claim SESSION self TIMESTAMP" here.
             while true; do cat "$fifo" || sleep 10; done
           } | {
             while true; do
@@ -208,12 +225,19 @@ let
               # nor the forwarders they start may read. errexit would end this
               # host's loop the first time it is unreachable.
               check </dev/null || true
-              claims=()
+              delay=300
+              for session in "''${!claims[@]}"; do
+                if (( EPOCHSECONDS >= expires[$session] )); then
+                  forget "$session"
+                else
+                  delay=5
+                fi
+              done
               # Wait for an event, and check anyway every 5 minutes in case one
               # was missed. After an event, let the burst settle, then check once.
-              if read -r -t 300 kind claimed by; then
-                note "$kind" "$claimed" "$by"
-                while read -r -t 1 kind claimed by; do note "$kind" "$claimed" "$by"; done
+              if read -r -t "$delay" kind claimed by at; then
+                note "$kind" "$claimed" "$by" "$at"
+                while read -r -t 1 kind claimed by at; do note "$kind" "$claimed" "$by" "$at"; done
               elif [ $? -le 128 ]; then
                 break
               fi
@@ -249,7 +273,12 @@ let
       # when the forwarder is stopped, would block the write forever.
       pids=()
       for host in ${lib.escapeShellArgs cfg.forward.to}; do
-        timeout 3 tee ${lib.escapeShellArg claimDir}/"$host" <<<"claim $session self" >/dev/null &
+        fifo=${lib.escapeShellArg claimDir}/"$host"
+        [ -p "$fifo" ] || continue
+        # Don't create a regular file if the forwarder restarts between
+        # the FIFO check and the write.
+        timeout 3 dd of="$fifo" conv=nocreat,notrunc oflag=nofollow status=none \
+          <<<"claim $session self $EPOCHSECONDS" &
         pids+=($!)
       done
       sent=false
