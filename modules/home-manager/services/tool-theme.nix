@@ -186,6 +186,21 @@ in
       (lib.hm.assertions.assertPlatform "services.tool-theme" pkgs lib.platforms.darwin)
     ];
 
+    # The agent applies the theme only when it starts and when the appearance
+    # changes, and a switch doesn't restart it, so apply the current
+    # appearance on every activation too.
+    home.activation.toolTheme = mkIf (validTools != [ ]) (
+      lib.hm.dag.entryAfter [ "linkGeneration" ]
+        # bash
+        ''
+          if [ "$(/usr/bin/defaults read -g AppleInterfaceStyle 2>/dev/null)" = "Dark" ]; then
+            run env DARKMODE=1 ${scriptPath}
+          else
+            run env DARKMODE=0 ${scriptPath}
+          fi
+        ''
+    );
+
     launchd.agents.tool-theme-helper = mkIf (validTools != [ ]) {
       enable = true;
       config = {
