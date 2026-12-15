@@ -282,10 +282,57 @@ pkgs.writeShellScriptBin "switch"
         # In its own systemd unit, as nixos-rebuild does, so a dropped SSH
         # connection can't stop it halfway. The unit name is nixos-rebuild's,
         # so the two can't activate at the same time.
+        # bash
         ''
           as_root "$(command -v systemd-run)" -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER \
             --collect --no-ask-password --pipe --quiet --service-type=exec \
             --unit=nixos-rebuild-switch-to-configuration \
-            "$OUT"/bin/switch-to-configuration switch''
+            "$OUT"/bin/switch-to-configuration switch
+
+          # Rex's home-manager module keeps rex.service running across a switch
+          # (X-SwitchMethod=keep-old), since restarting it ends the programs in
+          # its panes, possibly this one. So say when it runs an older Rex than
+          # its unit, with a restart command that suits where switch runs.
+          if [ "$IS_ROOT" -eq 0 ]; then
+            REX_USER=$(id -un)
+            rex_systemctl() { systemctl --user "$@"; }
+          elif [ -n "''${SUDO_USER:-}" ]; then
+            REX_USER=$SUDO_USER
+            rex_systemctl() { systemctl --user --machine="$SUDO_USER@" "$@"; }
+          else
+            REX_USER=""
+          fi
+          REX_PID=""
+          if [ -n "$REX_USER" ] && rex_systemctl is-active --quiet rex.service 2>/dev/null; then
+            REX_PID=$(rex_systemctl show rex.service -p MainPID --value 2>/dev/null) || REX_PID=""
+          fi
+          if [ -n "$REX_PID" ] && [ "$REX_PID" != 0 ]; then
+            REX_RUNNING=$(readlink "/proc/$REX_PID/exe" 2>/dev/null) || REX_RUNNING=""
+            # ExecStart reads "{ path=/nix/store/...-rex-VERSION/bin/rex ; argv[]=... }".
+            REX_WANTED=$(rex_systemctl show rex.service -p ExecStart --value 2>/dev/null) || REX_WANTED=""
+            REX_WANTED=''${REX_WANTED#*path=}
+            REX_WANTED=''${REX_WANTED%% *}
+            if [ -n "$REX_RUNNING" ] && [ -n "$REX_WANTED" ] && [ "$REX_RUNNING" != "$REX_WANTED" ]; then
+              rex_name() { local d=''${1%/bin/rex}; d=''${d##*/}; echo "''${d#*-}"; }
+              warn "rex.service still runs $(rex_name "$REX_RUNNING"), not $(rex_name "$REX_WANTED")."
+              warn "  Restarting it ends the programs in this host's Rex panes; they come back with new shells."
+              if [ "$IS_ROOT" -eq 1 ]; then
+                REX_CMD="systemctl --user --machine=$REX_USER@"
+                REX_RUN="systemd-run --user --machine=$REX_USER@"
+              else
+                REX_CMD="systemctl --user"
+                REX_RUN="systemd-run --user"
+              fi
+              if [[ $(</proc/self/cgroup) == */rex.service/* ]]; then
+                # A pane of this server: a plain restart kills the shell that
+                # runs it, so hand the restart to the user's systemd instead.
+                warn "  This shell is a pane of that server, so it ends too. When you're ready, run:"
+                warn "    $REX_RUN --on-active=5s $(command -v systemctl) --user restart rex.service"
+              else
+                warn "  This shell isn't in one of its panes. When nothing there needs to keep running, run:"
+                warn "    $REX_CMD restart rex.service"
+              fi
+            fi
+          fi''
     }
   ''
