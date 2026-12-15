@@ -4,8 +4,6 @@
 pkgs.writeShellScriptBin "list-projects"
   # bash
   ''
-    FD=${pkgs.fd}/bin/fd
-
     shopt -s nullglob
 
     PROJECT_MARKERS=(
@@ -78,9 +76,5 @@ pkgs.writeShellScriptBin "list-projects"
       done
     }
 
-    {
-      # Repos inside ~/.config, such as nvim or nixpkgs configs
-      $FD -t d -H '^.git$' ~/.config --min-depth 2 --max-depth 3 -x echo {//}
-      list_root_projects ~/Developer
-    } | sort -ru
+    list_root_projects ~/Developer | sort -ru
   ''
