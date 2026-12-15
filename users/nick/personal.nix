@@ -50,8 +50,13 @@ in
     pkgs.personal-setup
     pkgs.sops-edit
     pkgs.sops-enroll
-    pkgs.xclip
     pkgs.nerd-fonts.jetbrains-mono
+
+    # ----------------------------------------------------------------
+    # Cloud CLIs
+    # ----------------------------------------------------------------
+    pkgs.awscli2
+    pkgs.google-cloud-sdk
   ];
   #---------------------------------------------------------------------
   # SSH
