@@ -50,10 +50,10 @@ let
             result=$(${pkgs.coreutils}/bin/timeout ${toString commandTimeout} ${commandsDir}/"$name" </dev/null)
             [ $? -eq 124 ] && result="#TIMEOUT#"
           else
-            result="#UNKNOWN COMMAND: $name#"
+            result="#UNKNOWN COMMAND#"
           fi
           echo "$(date '+%F %T') $name"
-          printf '%s\n' "$result" >${outputFile}.tmp && mv -f ${outputFile}.tmp ${outputFile}
+          tmp=$(mktemp) && printf '%s\n' "$result" >"$tmp" && mv -fh "$tmp" ${outputFile}
         done
       '';
   };
