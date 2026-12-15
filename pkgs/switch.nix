@@ -19,7 +19,7 @@
 #    like the Makefile, so files git doesn't track count: jj leaves new files
 #    untracked in git, and git+file: would leave them out of the build.
 #    (A path: override has no commit, so the system shows no
-#    configurationRevision.)
+#    configurationRevision.) rom shows the build's progress.
 # 3. Shows what changes against the running system (`dix diff`), then sets the
 #    system profile and activates it, like darwin-rebuild or nixos-rebuild.
 #    When the build is the system already running, it asks first (unless
@@ -275,7 +275,14 @@ pkgs.writeShellScriptBin "switch"
     trap 'rm -rf "$LINK_DIR"' EXIT
 
     say "building $TARGET..."
-    OUT=$(as_user "$NIX" build --out-link "$LINK_DIR/system" --print-out-paths "$TARGET" "''${OVERRIDE[@]}")
+    # rom draws the build from Nix's internal-JSON log. Determinate Nix adds
+    # tracing records (types 10113 and 10114) that rom ignores with a warning,
+    # so they're dropped first. The out-link gives the built path, since the
+    # pipe takes Nix's output.
+    as_user "$NIX" build --log-format internal-json --out-link "$LINK_DIR/system" "$TARGET" "''${OVERRIDE[@]}" 2>&1 |
+      ${pkgs.gnugrep}/bin/grep --line-buffered -v '"type":1011[34][,}]' |
+      ${pkgs.rom}/bin/rom
+    OUT=$(${readlink} -e "$LINK_DIR/system")
     CURRENT=$(${readlink} -e /run/current-system 2>/dev/null) || CURRENT=""
     if [ "$CURRENT" != "$OUT" ]; then
       if [ -n "$CURRENT" ]; then
