@@ -198,13 +198,6 @@ in
         }
         {
           "tile-data"."file-data" = {
-            "_CFURLString" = "file:///Applications/Google%20Chrome.app/";
-            "_CFURLStringType" = 15;
-          };
-          "tile-type" = "file-tile";
-        }
-        {
-          "tile-data"."file-data" = {
             "_CFURLString" = "file:///Applications/Rex.app/";
             "_CFURLStringType" = 15;
           };
