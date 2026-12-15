@@ -232,7 +232,6 @@ in
       "bibdesk" # reference manager
       "chatgpt"
       "cleanshot"
-      "clickup"
       "claude"
       "claude-code@latest"
       "codex"
