@@ -353,8 +353,8 @@ in
     "com.apple.Safari" = {
       AlwaysRestoreSessionAtLaunch = false;
       AutoFillCreditCardData = false;
-      AutoFillFromAddressBook = false;
-      AutoFillMiscellaneousForms = false;
+      AutoFillFromAddressBook = true;
+      AutoFillMiscellaneousForms = true;
       AutoFillPasswords = true;
       AutoOpenSafeDownloads = true;
       CommandClickMakesTabs = true;
