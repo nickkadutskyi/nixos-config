@@ -7,8 +7,6 @@
   inputs = {
     # Primary nixpkgs source for the system
     nixpkgs.url = "github:NixOs/nixpkgs/nixpkgs-unstable";
-    # # Master nixpkgs source for the system to use for
-    # nixpkgs-master.url = "github:NixOs/nixpkgs/master";
 
     # NixOS like configuration for macOS
     nix-darwin = {
