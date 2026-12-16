@@ -355,7 +355,7 @@ in
       AutoFillCreditCardData = false;
       AutoFillFromAddressBook = false;
       AutoFillMiscellaneousForms = false;
-      AutoFillPasswords = false;
+      AutoFillPasswords = true;
       AutoOpenSafeDownloads = true;
       CommandClickMakesTabs = true;
       EnableNarrowTabs = true;
