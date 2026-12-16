@@ -98,7 +98,14 @@
     llm-agents.url = "github:numtide/llm-agents.nix";
 
     # Keep the release’s own nixpkgs pin to match the upstream binary cache.
-    xilo.url = "github:stubbedev/xilo/v2.0.5";
+    # Its devtools input only supplies Go, which builds to the same path
+    # from xilo's nixpkgs, so following it saves a nixpkgs download. When
+    # bumping the tag, check that xilo's store path stays the same; if it
+    # changes, drop the follows so xilos.dev still serves the build.
+    xilo = {
+      url = "github:stubbedev/xilo/v2.0.5";
+      inputs.devtools.inputs.nixpkgs.follows = "xilo/nixpkgs";
+    };
 
     # Env management
     direnv-instant = {
