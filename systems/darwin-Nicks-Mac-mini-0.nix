@@ -15,6 +15,16 @@
   # always reach it.
   power.sleep.computer = "never";
 
+  # Ethernet can keep its DHCP lease while the home ISP is down.
+  launchd.daemons.network-failover = {
+    script = builtins.readFile ./network-failover.sh;
+    serviceConfig = {
+      RunAtLoad = true;
+      StartInterval = 30;
+      ProcessType = "Background";
+    };
+  };
+
   # File sharing without guest access (only logins, over the LAN or Tailscale),
   # and Internet Sharing off: it only ever shared Ethernet to a USB adapter for
   # setting up x2400, and when that adapter is plugged in it hands out DHCP
