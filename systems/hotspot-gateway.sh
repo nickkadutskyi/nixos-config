@@ -18,8 +18,10 @@ stop_gateway() {
 }
 
 sync_gateway() {
+  local wifi_ip
   if [[ $preferred != Wi-Fi || -z ${HOTSPOT_CLIENT:-} ]] ||
-     ! home_lan || ! route -n get default | grep -Eq '^[[:space:]]*interface: en1$'; then
+     ! home_lan || ! wifi_ip=$(ipconfig getifaddr en1) || [[ -z $wifi_ip ]] ||
+     ! route -n get default | grep -Eq '^[[:space:]]*interface: en1$'; then
     if [[ -d $gateway ]]; then stop_gateway; fi
     return 0
   fi
@@ -35,11 +37,12 @@ sync_gateway() {
   # The dynamic en1 address follows hotspot reconnects. Filter transit on
   # both physical interfaces, leaving local services and discovery alone.
   pfctl -a "$anchor" -f - <<RULES
-nat on en1 inet from $HOTSPOT_CLIENT to any -> (en1)
+nat on en1 inet from $HOTSPOT_CLIENT to any -> $wifi_ip
 pass in quick on { en0, en1 } inet to { 224.0.0.0/4, 255.255.255.255, (en0:broadcast), (en1:broadcast) } no state
 table <private4> const { 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 }
 pass in quick on en0 inet from $HOTSPOT_CLIENT to ! <private4> no state
-block drop in quick on { en0, en1 } inet to ! (self)
+block drop in quick on en0 inet to ! $HOME_ETHERNET_IP
+block drop in quick on en1 inet to ! $wifi_ip
 RULES
   if [[ ! -s $gateway/token ]]; then
     local result token
