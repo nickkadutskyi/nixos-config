@@ -42,6 +42,18 @@ sync_routes() {
   fi
 }
 
+sync_outage() {
+  # A PF error must not prevent Tailscale route updates (or vice versa).
+  sync_gateway &
+  local gateway_pid=$!
+  local status=0
+  ( sync_routes ) &
+  local routes_pid=$!
+  wait "$gateway_pid" || status=$?
+  wait "$routes_pid" || status=$?
+  return "$status"
+}
+
 preferred=""
 if online en0; then
   rm -f "$state"
@@ -56,7 +68,7 @@ else
     echo "$failures" > "$state"
   fi
   if (( failures < 3 )) || ! online en1; then
-    sync_routes
+    sync_outage
     exit 0
   fi
   preferred=Wi-Fi
@@ -84,4 +96,4 @@ set_service_order() {
 }
 
 set_service_order
-sync_routes
+sync_outage
