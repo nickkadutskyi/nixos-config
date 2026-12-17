@@ -17,7 +17,7 @@
 
   # Ethernet can keep its DHCP lease while the home ISP is down.
   launchd.daemons.network-failover = {
-    script = builtins.readFile ./network-failover.sh;
+    script = builtins.readFile ./hotspot-gateway.sh + builtins.readFile ./network-failover.sh;
     path = [
       config.services.tailscale.package
       pkgs.jq
