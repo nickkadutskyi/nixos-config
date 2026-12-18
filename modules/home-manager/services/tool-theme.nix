@@ -7,6 +7,7 @@
 with lib;
 let
   cfg = config.services.tool-theme;
+  inherit (pkgs.stdenv.hostPlatform) isDarwin isLinux;
 
   homeDir = config.home.homeDirectory;
   # Helper to convert relative paths to absolute
@@ -80,9 +81,9 @@ let
         ''
           # Sets ${v.toolName} theme
           if [ "$SYSTEM_THEME" = "dark" ]; then
-            /bin/ln -sf "${darkPath}" "${mainPath}"
+            ${pkgs.coreutils}/bin/ln -sf "${darkPath}" "${mainPath}"
           else
-            /bin/ln -sf "${lightPath}" "${mainPath}"
+            ${pkgs.coreutils}/bin/ln -sf "${lightPath}" "${mainPath}"
           fi
         ''
         + optionalString (toolCfg.onSwitch != null) ''
@@ -100,11 +101,33 @@ let
     '';
 
   scriptPath = toString (pkgs.writeShellScript "tool-theme.sh" scriptContent);
+  gnomeTheme = pkgs.writeShellScript "gnome-tool-theme" ''
+    # Activation can run outside the graphical session's environment.
+    export GIO_EXTRA_MODULES="${pkgs.dconf.lib}/lib/gio/modules:''${GIO_EXTRA_MODULES:-}"
+    export XDG_DATA_DIRS="${pkgs.gsettings-desktop-schemas}/share/gsettings-schemas/${pkgs.gsettings-desktop-schemas.name}:''${XDG_DATA_DIRS:-}"
+    gsettings=${pkgs.glib.bin}/bin/gsettings
+    key=(org.gnome.desktop.interface color-scheme)
+
+    apply_theme() {
+      if [[ "$1" == *prefer-dark* ]]; then
+        DARKMODE=1 ${scriptPath}
+      else
+        DARKMODE=0 ${scriptPath}
+      fi
+    }
+
+    apply_theme "$("$gsettings" get "''${key[@]}")"
+    if [[ "$1" == --monitor ]]; then
+      "$gsettings" monitor "''${key[@]}" | while IFS= read -r change; do
+        apply_theme "$change"
+      done
+    fi
+  '';
   cmdPath = toString (lib.getExe pkgs.dark-mode-notify);
 in
 {
   options.services.tool-theme = {
-    enable = mkEnableOption "automatic theme switching for configured tools based on macOS appearance";
+    enable = mkEnableOption "automatic theme switching for configured tools based on macOS or GNOME appearance";
 
     tools = mkOption {
       type = types.attrsOf (
@@ -141,6 +164,20 @@ in
         }
       );
       default = {
+        # Expose the host appearance independently of any tool's palette.
+        appearance = {
+          mainConfigPath = "${config.xdg.configHome}/tool-theme/current";
+          lightThemePath = "${config.xdg.configHome}/tool-theme/light";
+          darkThemePath = "${config.xdg.configHome}/tool-theme/dark";
+        };
+        btop = {
+          mainConfigPath = "${config.xdg.configHome}/btop/themes/jb.theme";
+          lightThemePath = "${config.xdg.configHome}/btop/themes/jb-light.theme";
+          darkThemePath = "${config.xdg.configHome}/btop/themes/jb-dark.theme";
+          onSwitch = ''
+            ${if isDarwin then "/usr/bin/pkill" else "${pkgs.procps}/bin/pkill"} -USR2 -u "$UID" -x btop || true
+          '';
+        };
         fzf = {
           mainConfigPath = "${config.xdg.configHome}/fzf/fzfrc";
           lightThemePath = "${config.xdg.configHome}/fzf/light.fzfrc";
@@ -182,26 +219,41 @@ in
 
   config = mkIf cfg.enable {
     warnings = generateWarnings;
-    assertions = [
-      (lib.hm.assertions.assertPlatform "services.tool-theme" pkgs lib.platforms.darwin)
-    ];
+    systemd.user.services.tool-theme = mkIf isLinux {
+      Unit = {
+        Description = "Follow GNOME appearance for command-line tools";
+        PartOf = [ "graphical-session.target" ];
+        After = [ "graphical-session-pre.target" ];
+      };
+      Service = {
+        ExecStart = "${gnomeTheme} --monitor";
+        Restart = "always";
+        RestartSec = 5;
+      };
+      Install.WantedBy = [ "graphical-session.target" ];
+    };
 
     # The agent applies the theme only when it starts and when the appearance
     # changes, and a switch doesn't restart it, so apply the current
     # appearance on every activation too.
     home.activation.toolTheme = mkIf (validTools != [ ]) (
-      lib.hm.dag.entryAfter [ "linkGeneration" ]
-        # bash
-        ''
-          if [ "$(/usr/bin/defaults read -g AppleInterfaceStyle 2>/dev/null)" = "Dark" ]; then
-            run env DARKMODE=1 ${scriptPath}
-          else
-            run env DARKMODE=0 ${scriptPath}
-          fi
-        ''
+      lib.hm.dag.entryAfter [ "linkGeneration" ] (
+        if isLinux then
+          ''
+            run ${gnomeTheme}
+          ''
+        else
+          ''
+            if [ "$(/usr/bin/defaults read -g AppleInterfaceStyle 2>/dev/null)" = "Dark" ]; then
+              run env DARKMODE=1 ${scriptPath}
+            else
+              run env DARKMODE=0 ${scriptPath}
+            fi
+          ''
+      )
     );
 
-    launchd.agents.tool-theme-helper = mkIf (validTools != [ ]) {
+    launchd.agents.tool-theme-helper = mkIf (isDarwin && validTools != [ ]) {
       enable = true;
       config = {
         ProgramArguments = [

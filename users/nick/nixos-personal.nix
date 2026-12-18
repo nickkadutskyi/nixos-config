@@ -14,6 +14,8 @@ let
   homeDir = config.home.homeDirectory;
 in
 {
+  services.tool-theme.enable = true;
+
   home.shellAliases = {
     pbcopy = "xclip";
     pbpaste = "xclip -o";

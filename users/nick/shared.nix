@@ -235,6 +235,12 @@ in
   };
 
   xdg.configFile = {
+    "tool-theme/light".text = "light\n";
+    "tool-theme/dark".text = "dark\n";
+    "btop/themes/jb-light.theme".source = ./btop/jb-light.theme;
+    "btop/themes/jb-dark.theme".source = ./btop/jb-dark.theme;
+    "btop/light/jb.theme".source = ./btop/jb-light.theme;
+    "btop/dark/jb.theme".source = ./btop/jb-dark.theme;
     "fzf/light.fzfrc".text = builtins.readFile ./fzf/light.fzfrc;
     "fzf/dark.fzfrc".text = builtins.readFile ./fzf/dark.fzfrc;
     "grep/grep-colors-light" = {
@@ -267,6 +273,31 @@ in
   };
 
   home.activation = {
+    defaultAppearance = lib.hm.dag.entryAfter [ "linkGeneration" ] (
+      lib.optionalString (!config.services.tool-theme.enable) ''
+        run ln -sf "${config.xdg.configHome}/tool-theme/light" "${config.xdg.configHome}/tool-theme/current"
+      ''
+    );
+
+    # Keep btop.conf writable so btop can save the user's other settings.
+    btopTheme = lib.hm.dag.entryBetween [ "toolTheme" ] [ "linkGeneration" ] (
+      ''
+        btopConfig="${config.xdg.configHome}/btop/btop.conf"
+        if [[ -L "$btopConfig" ]]; then
+          echo "Skipping symlinked $btopConfig. Set color_theme to jb in its source."
+        elif ! grep -qxF 'color_theme = "jb"' "$btopConfig" 2>/dev/null; then
+          if grep -qE '^[[:space:]]*color_theme[[:space:]]*=' "$btopConfig" 2>/dev/null; then
+            run ${pkgs.gnused}/bin/sed -i -E 's/^[[:space:]]*color_theme[[:space:]]*=.*/color_theme = "jb"/' "$btopConfig"
+          else
+            printf '\ncolor_theme = "jb"\n' | run tee -a "$btopConfig" >/dev/null
+          fi
+        fi
+      ''
+      + lib.optionalString (!config.services.tool-theme.enable) ''
+        run ln -sf "${config.xdg.configHome}/btop/themes/jb-light.theme" "${config.xdg.configHome}/btop/themes/jb.theme"
+      ''
+    );
+
     init = lib.hm.dag.entryAfter [ "writeBoundary" ] (
       # bash
       ''
@@ -449,6 +480,7 @@ in
       # bash
       ''
         ${builtins.readFile ./zsh/zshrc}
+        ${builtins.readFile ./zsh/terminal-theme.zsh}
         export STARSHIP_CONFIG="${config.programs.starship.configPath}"
         # See bash's initExtra above; zsh's $TTY saves running tty.
         export GPG_TTY=$TTY
