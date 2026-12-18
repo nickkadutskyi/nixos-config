@@ -1,7 +1,14 @@
---color='fg:#000000,current-fg:#000000,bg:#F7F8FA,current-bg:#D7E1FC'
---color='gutter:#F7F8FA,hl:#fc8c03,current-hl:#fc8c03'
---color='header:#000000,pointer:#D7E1FC,query:#000000,marker:#FAE7B7'
---color='border:#D3D3D3,separator:#D3D3D3,prompt:#000000,info:#8E8E8E,disabled:#8E8E8E'
---prompt='  '
---margin 3%,1%
---border=horizontal
+--color='light,fg:#080808,bg:-1,list-bg:#FFFFFF,gutter:#FFFFFF,current-fg:#080808,current-bg:#D3DFFB'
+--color='hl:#225CD6:bold,current-hl:#0033B3:bold,marker:#225CD6'
+--color='input-bg:#FFFFFF,prompt:#747783,query:#080808,ghost:#6C707E:regular,info:#6C707E'
+--color='separator:#EBECF0,footer:#080808:bold,footer-bg:#F7F8FA,scrollbar:#AEB3C2,spinner:#225CD6'
+--layout=default
+--height=50%
+--min-height=10
+--footer-border=none
+--separator='▁'
+--prompt='   '
+--info=inline-right
+--highlight-line
+--pointer=''
+--marker='✓'
