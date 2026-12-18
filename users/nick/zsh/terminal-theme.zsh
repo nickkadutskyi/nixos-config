@@ -1,6 +1,4 @@
 # A Rex or SSH client may have a different appearance from this host.
-# Query at each prompt. Let ZLE dispatch the reply so a silent terminal
-# never delays the prompt or consumes a user's first keystroke.
 _terminal_theme_apply() {
   local mode=$1 base=${XDG_CONFIG_HOME:-$HOME/.config}
   typeset -g _terminal_theme=$mode
@@ -22,33 +20,23 @@ _terminal_theme_apply() {
   [[ -r $_completion_theme ]] && source "$_completion_theme"
 }
 
-_terminal_theme_query() {
-  _terminal_theme_apply ""
-  [[ -t 2 && $TERM != dumb ]] && print -rnu2 -- $'\e]11;?\a'
+# Only subscribe while ZLE owns the terminal. Query once on the first
+# prompt, never between commands that may already be queued over SSH.
+_terminal_theme_start() {
+  [[ -t 2 && $TERM != dumb ]] || return 0
+  print -rnu2 -- $'\e[?2031h'
+  if (( ! _terminal_theme_requested && ! PENDING && ! KEYS_QUEUED_COUNT )); then
+    typeset -g _terminal_theme_requested=1
+    print -rnu2 -- $'\e[?996n'
+  fi
 }
 
-_terminal_theme_reply() {
-  emulate -L zsh
-  local ch rgb mode
-  # Only read the bounded color payload after ZLE matched the OSC prefix.
-  while true; do
-    read -rk 1 -t 0.1 ch || return
-    case $ch in
-      $'\a') break ;;
-      $'\e') read -rk 1 -t 0.1 ch && [[ $ch == \\ ]] || return; break ;;
-      [[:xdigit:]/]) (( ${#rgb} < 19 )) || return; rgb+=$ch ;;
-      *) return ;;
-    esac
-  done
-  [[ $rgb =~ '^([[:xdigit:]]{1,4})/([[:xdigit:]]{1,4})/([[:xdigit:]]{1,4})(/[[:xdigit:]]{1,4})?$' ]] || return
-  local r=$match[1] g=$match[2] b=$match[3]
-  if (( 0.299 * 16#$r / (16**${#r}-1) + 0.587 * 16#$g / (16**${#g}-1) + 0.114 * 16#$b / (16**${#b}-1) < 0.5 )); then
-    mode=dark
-  else
-    mode=light
-  fi
-  _terminal_theme_apply "$mode"
+_terminal_theme_stop() {
+  [[ -t 2 && $TERM != dumb ]] && print -rnu2 -- $'\e[?2031l'
 }
+
+_terminal_theme_dark() { _terminal_theme_apply dark }
+_terminal_theme_light() { _terminal_theme_apply light }
 
 # btop gives a custom theme directory priority over its normal jb.theme.
 # Keep the host link for matching clients so live OS switches still work.
@@ -64,7 +52,9 @@ function btop() {
 
 _terminal_theme_apply ""
 autoload -Uz add-zle-hook-widget
-add-zle-hook-widget line-init _terminal_theme_query
-zle -N _terminal_theme_reply
-bindkey $'\e]11;rgb:' _terminal_theme_reply
-bindkey $'\e]11;rgba:' _terminal_theme_reply
+add-zle-hook-widget line-init _terminal_theme_start
+add-zle-hook-widget line-finish _terminal_theme_stop
+zle -N _terminal_theme_dark
+zle -N _terminal_theme_light
+bindkey $'\e[?997;1n' _terminal_theme_dark
+bindkey $'\e[?997;2n' _terminal_theme_light
