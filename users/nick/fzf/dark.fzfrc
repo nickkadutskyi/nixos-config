@@ -1,7 +1,14 @@
---color='fg:#DCDEE2,current-fg:#DCDEE2,bg:#2B2D30,current-bg:#32426B'
---color='gutter:#2B2D30,hl:#e3a92b,current-hl:#e3a92b'
---color='header:#DCDEE2,pointer:#32426B,query:#DCDEE2,marker:#B4985C'
---color='border:#43454A,separator:#43454A,prompt:#DCDEE2,info:#707379,disabled:#707379'
---prompt='  '
---margin 3%,1%
---border=horizontal
+--color='dark,fg:#DFE1E5,bg:-1,list-bg:#2B2D30,gutter:#2B2D30,current-fg:#FFFFFF,current-bg:#30426E'
+--color='hl:#FFAE00:bold,current-hl:#FFAE00:bold,marker:#5594FA'
+--color='input-bg:#2B2D30,prompt:#CED0D5,query:#DFE1E5,ghost:#9FA0A2:regular,info:#9FA0A2'
+--color='separator:#393B40,footer:#DFE1E5:bold,footer-bg:#393B40,scrollbar:#6C707E,spinner:#5594FA'
+--layout=default
+--height=50%
+--min-height=10
+--footer-border=none
+--separator='▁'
+--prompt='   '
+--info=inline-right
+--highlight-line
+--pointer=''
+--marker='✓'

@@ -105,7 +105,10 @@ pkgs.writeShellScriptBin "select-project"
     done <<<"$projects"
 
     selected_project_path="$(printf "%s\n" "''${project_options[@]}" |
-      FZF_DEFAULT_OPTS_FILE=${confDir}/fzf/fzfrc $FZF -1 --tabstop=1 --bind """ctrl-p:become(echo p {})""" -q "$QUERY" | $SED 's/\t.*$//' | $SED "s|^\(p \)\?~/|\1$HOME/|")"
+      FZF_DEFAULT_OPTS_FILE="''${FZF_DEFAULT_OPTS_FILE:-${confDir}/fzf/fzfrc}" \
+        $FZF --footer=' Projects' --ghost='Search projects' \
+          -1 --tabstop=1 --bind 'ctrl-p:become(echo p {})' -q "$QUERY" |
+      $SED 's/\t.*$//' | $SED "s|^\(p \)\?~/|\1$HOME/|")"
 
     if [[ -n "$selected_project_path" ]]; then
       echo $selected_project_path
