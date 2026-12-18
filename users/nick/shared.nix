@@ -235,8 +235,6 @@ in
   };
 
   xdg.configFile = {
-    "tool-theme/light".text = "light\n";
-    "tool-theme/dark".text = "dark\n";
     "btop/themes/jb-light.theme".source = ./btop/jb-light.theme;
     "btop/themes/jb-dark.theme".source = ./btop/jb-dark.theme;
     "btop/light/jb.theme".source = ./btop/jb-light.theme;
@@ -273,12 +271,6 @@ in
   };
 
   home.activation = {
-    defaultAppearance = lib.hm.dag.entryAfter [ "linkGeneration" ] (
-      lib.optionalString (!config.services.tool-theme.enable) ''
-        run ln -sf "${config.xdg.configHome}/tool-theme/light" "${config.xdg.configHome}/tool-theme/current"
-      ''
-    );
-
     # Keep btop.conf writable so btop can save the user's other settings.
     btopTheme = lib.hm.dag.entryBetween [ "toolTheme" ] [ "linkGeneration" ] (
       ''

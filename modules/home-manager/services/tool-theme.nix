@@ -164,12 +164,6 @@ in
         }
       );
       default = {
-        # Expose the host appearance independently of any tool's palette.
-        appearance = {
-          mainConfigPath = "${config.xdg.configHome}/tool-theme/current";
-          lightThemePath = "${config.xdg.configHome}/tool-theme/light";
-          darkThemePath = "${config.xdg.configHome}/tool-theme/dark";
-        };
         btop = {
           mainConfigPath = "${config.xdg.configHome}/btop/themes/jb.theme";
           lightThemePath = "${config.xdg.configHome}/btop/themes/jb-light.theme";
