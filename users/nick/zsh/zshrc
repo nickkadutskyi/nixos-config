@@ -14,17 +14,6 @@ setopt pushdminus
 # FZF dependent functions START
 if [ -x "$(command -v fzf)" ]; then
 
-  # FZF wrapper to set color scheme
-  function fzf() {
-    ( # run in subshell to not pollute top level shell environment
-      if [ "$SHELL" != "/bin/sh" ]; then
-        # This file is symlinked to current fzf color scheme
-        export FZF_DEFAULT_OPTS_FILE=~/.config/fzf/fzfrc
-      fi
-      $(whence -p fzf) "$@"
-    )
-  }
-
   # FZF key bindings initialization
   eval "$(fzf --zsh)"
 fi
@@ -42,13 +31,10 @@ export ZSH_AUTOSUGGEST_STRATEGY=(history completion)
 #---------------------------------------------------------------------
 # zsh-history-substring-search
 #---------------------------------------------------------------------
-export HISTORY_SUBSTRING_SEARCH_HIGHLIGHT_FOUND
-HISTORY_SUBSTRING_SEARCH_HIGHLIGHT_FOUND="$(<~/.config/zsh/zsh-hist-sub-theme)"
-
 # Create a function to update the highlight color without restarting the shell.
 # $(<file) reads in zsh itself; $(cat file) would fork on every Up/Down.
 update_history_highlight() {
-  HISTORY_SUBSTRING_SEARCH_HIGHLIGHT_FOUND="$(<~/.config/zsh/zsh-hist-sub-theme)"
+  HISTORY_SUBSTRING_SEARCH_HIGHLIGHT_FOUND="$(<"$_history_theme")"
 }
 history-substring-search-up-wrap() {
   update_history_highlight
@@ -74,21 +60,8 @@ bindkey '^[[Z' reverse-menu-complete
 #---------------------------------------------------------------------
 fzf-completion-wrap() {
   # shellcheck disable=SC1090
-  [ -f ~/.config/zsh/zsh-theme-theme ] && source ~/.config/zsh/zsh-theme-theme
+  [[ -f $_completion_theme ]] && source "$_completion_theme"
   zle fzf-completion
 }
 zle -N fzf-completion-wrap
 bindkey '^I' fzf-completion-wrap
-
-#---------------------------------------------------------------------
-# grep theme
-#---------------------------------------------------------------------
-function grep() {
-  ( # run in subshell to not pollute top level shell environment
-    if [ "$SHELL" != "/bin/sh" ]; then
-      # This file is symlinked to current fzf color scheme
-      export GREP_COLORS="$(cat ~/.config/grep/grep-theme)"
-    fi
-    $(whence -p grep) "$@"
-  )
-}
