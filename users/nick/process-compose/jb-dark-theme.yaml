@@ -1,0 +1,38 @@
+style:
+  name: JetBrains Dark
+  body:
+    fgColor: '#BCBEC4'
+    bgColor: '#191A1C'
+    secondaryTextColor: '#5594FA'
+    tertiaryTextColor: '#47CCBD'
+    borderColor: '#6C707E'
+  stat_table:
+    keyFgColor: '#5594FA'
+    valueFgColor: '#DCDEE2'
+    logoColor: '#C092FA'
+  proc_table:
+    fgColor: '#BCBEC4'
+    fgWarning: '#E0CE70'
+    fgPending: '#878C96'
+    fgCompleted: '#6BCC62'
+    fgError: '#F27481'
+    headerFgColor: '#5594FA'
+  help:
+    fgColor: '#BCBEC4'
+    keyColor: '#5594FA'
+    hlColor: '#214283'
+    categoryFgColor: '#C092FA'
+    linkDonateColor: '#E0CE70'
+    linkAskColor: '#47CCBD'
+  dialog:
+    fgColor: '#DCDEE2'
+    bgColor: '#191A1C'
+    contrastBgColor: '#214283'
+    attentionBgColor: '#F27481'
+    buttonFgColor: '#DCDEE2'
+    buttonBgColor: '#323438'
+    buttonFocusFgColor: '#FFFFFF'
+    buttonFocusBgColor: '#214283'
+    labelFgColor: '#5594FA'
+    fieldFgColor: '#BCBEC4'
+    fieldBgColor: '#25324D'
