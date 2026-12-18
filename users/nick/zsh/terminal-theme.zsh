@@ -30,7 +30,7 @@ _terminal_theme_preexec() {
     shift words
   done
   case ${words[1]:t} in
-    nvim|vim|vi|btop|htop|top|less|man|fzf|viddy|lazygit|yazi|ssh|codex|claude|opencode|fg)
+    nvim|vim|vi|btop|devenv|process-compose|htop|top|less|man|fzf|viddy|lazygit|yazi|ssh|codex|claude|opencode|fg)
       _terminal_theme_refresh=1 ;;
   esac
 }
@@ -62,6 +62,35 @@ function btop() {
     command btop --themes-dir "$base/$mode" "$@"
   else
     command btop "$@"
+  fi
+}
+
+# Stock process-compose has one custom file. Ctrl-T then F reloads it
+# without restarting the supervisor or the processes it manages.
+function pc-theme() {
+  local base=${XDG_CONFIG_HOME:-$HOME/.config}/process-compose
+  local mode=$1
+  case $mode in
+    '') if [[ $base/jb-active.yaml -ef $base/jb-dark.yaml ]]; then
+          mode=light
+        else
+          mode=dark
+        fi ;;
+    light|dark) ;;
+    *) print -u2 'Usage: pc-theme [light|dark]'; return 2 ;;
+  esac
+  command ln -sf "$base/jb-$mode.yaml" "$base/jb-active.yaml" || return
+  print "JetBrains $mode — press Ctrl-T then Shift-F in process-compose to reload."
+}
+
+# The flake launcher forwards arguments to process-compose up and attach.
+function devenv() {
+  if [[ $1 == up && -n ${commands[devenv-flake-up]} && -n ${commands[process-compose]} &&
+        -z $PROC_COMP_CONFIG && -z ${(M)@:#--theme(|=*)} ]]; then
+    [[ -n $_terminal_theme ]] && pc-theme "$_terminal_theme" >/dev/null
+    command devenv "$@" --theme 'Custom Style'
+  else
+    command devenv "$@"
   fi
 }
 

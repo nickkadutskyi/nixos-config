@@ -172,6 +172,11 @@ in
             ${if isDarwin then "/usr/bin/pkill" else "${pkgs.procps}/bin/pkill"} -USR2 -u "$UID" -x btop || true
           '';
         };
+        process-compose = {
+          mainConfigPath = "${config.xdg.configHome}/process-compose/jb-active.yaml";
+          lightThemePath = "${config.xdg.configHome}/process-compose/jb-light.yaml";
+          darkThemePath = "${config.xdg.configHome}/process-compose/jb-dark.yaml";
+        };
         fzf = {
           mainConfigPath = "${config.xdg.configHome}/fzf/fzfrc";
           lightThemePath = "${config.xdg.configHome}/fzf/light.fzfrc";

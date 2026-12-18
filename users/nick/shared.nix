@@ -40,6 +40,7 @@ in
     # ----------------------------------------------------------------
     # Tooling
     # ----------------------------------------------------------------
+    pkgs.process-compose
     pkgs.bash-language-server
     pkgs.nixfmt # Reformats Nix code
     pkgs.nixd # Nix language server
@@ -239,6 +240,11 @@ in
     "btop/themes/jb-dark.theme".source = ./btop/jb-dark.theme;
     "btop/light/jb.theme".source = ./btop/jb-light.theme;
     "btop/dark/jb.theme".source = ./btop/jb-dark.theme;
+    "process-compose/jb-light.yaml".source = ./process-compose/jb-light-theme.yaml;
+    "process-compose/jb-dark.yaml".source = ./process-compose/jb-dark-theme.yaml;
+    # Home Manager protects an existing custom theme from being overwritten.
+    "process-compose/theme.yaml".source =
+      config.lib.file.mkOutOfStoreSymlink "${config.xdg.configHome}/process-compose/jb-active.yaml";
     "fzf/light.fzfrc".text = builtins.readFile ./fzf/light.fzfrc;
     "fzf/dark.fzfrc".text = builtins.readFile ./fzf/dark.fzfrc;
     "grep/grep-colors-light" = {
@@ -271,6 +277,12 @@ in
   };
 
   home.activation = {
+    processComposeTheme = lib.mkIf (!config.services.tool-theme.enable) (
+      lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+        run ln -sf "${config.xdg.configHome}/process-compose/jb-light.yaml" "${config.xdg.configHome}/process-compose/jb-active.yaml"
+      ''
+    );
+
     # Keep btop.conf writable so btop can save the user's other settings.
     btopTheme = lib.hm.dag.entryBetween [ "toolTheme" ] [ "linkGeneration" ] (
       ''

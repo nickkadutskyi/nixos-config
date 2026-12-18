@@ -1,0 +1,38 @@
+style:
+  name: JetBrains Light
+  body:
+    fgColor: '#080808'
+    bgColor: '#FFFFFF'
+    secondaryTextColor: '#225CD6'
+    tertiaryTextColor: '#007A80'
+    borderColor: '#AEB3C2'
+  stat_table:
+    keyFgColor: '#225CD6'
+    valueFgColor: '#2B2D30'
+    logoColor: '#6E32E5'
+  proc_table:
+    fgColor: '#080808'
+    fgWarning: '#B26A00'
+    fgPending: '#6C707E'
+    fgCompleted: '#357D1F'
+    fgError: '#C93645'
+    headerFgColor: '#225CD6'
+  help:
+    fgColor: '#080808'
+    keyColor: '#225CD6'
+    hlColor: '#A6D2FF'
+    categoryFgColor: '#6E32E5'
+    linkDonateColor: '#B26A00'
+    linkAskColor: '#007A80'
+  dialog:
+    fgColor: '#2B2D30'
+    bgColor: '#FFFFFF'
+    contrastBgColor: '#A6D2FF'
+    attentionBgColor: '#C93645'
+    buttonFgColor: '#2B2D30'
+    buttonBgColor: '#EBECF0'
+    buttonFocusFgColor: '#080808'
+    buttonFocusBgColor: '#A6D2FF'
+    labelFgColor: '#225CD6'
+    fieldFgColor: '#080808'
+    fieldBgColor: '#EDF3FF'
