@@ -1,6 +1,7 @@
 # A Rex or SSH client may have a different appearance from this host.
 _terminal_theme_apply() {
   local mode=$1 base=${XDG_CONFIG_HOME:-$HOME/.config}
+  [[ ${_terminal_theme-unknown} == "$mode" ]] && return 0
   typeset -g _terminal_theme=$mode
   if [[ -n $mode ]]; then
     export FZF_DEFAULT_OPTS_FILE=$base/fzf/$mode.fzfrc
@@ -20,13 +21,27 @@ _terminal_theme_apply() {
   [[ -r $_completion_theme ]] && source "$_completion_theme"
 }
 
-# Only subscribe while ZLE owns the terminal. Query once on the first
-# prompt, never between commands that may already be queued over SSH.
+# These programs may own the terminal through a Rex client handoff.
+# preexec's third argument includes expanded aliases (e.g. vim and ghrw).
+_terminal_theme_preexec() {
+  local -a words=( "${(@z)3}" )
+  [[ $words[-1] == '&' ]] && return 0
+  while [[ $words[1] == (command|env|sudo|[A-Za-z_]*=*) ]]; do
+    shift words
+  done
+  case ${words[1]:t} in
+    nvim|vim|vi|btop|htop|top|less|man|fzf|viddy|lazygit|yazi|ssh|codex|claude|opencode|fg)
+      _terminal_theme_refresh=1 ;;
+  esac
+}
+
+# Subscribe only while ZLE owns the terminal. Defer a pending recheck
+# until a prompt with no queued input, especially over SSH.
 _terminal_theme_start() {
   [[ -t 2 && $TERM != dumb ]] || return 0
   print -rnu2 -- $'\e[?2031h'
-  if (( ! _terminal_theme_requested && ! PENDING && ! KEYS_QUEUED_COUNT )); then
-    typeset -g _terminal_theme_requested=1
+  if (( _terminal_theme_refresh && ! PENDING && ! KEYS_QUEUED_COUNT )); then
+    _terminal_theme_refresh=0
     print -rnu2 -- $'\e[?996n'
   fi
 }
@@ -51,7 +66,9 @@ function btop() {
 }
 
 _terminal_theme_apply ""
-autoload -Uz add-zle-hook-widget
+typeset -gi _terminal_theme_refresh=1
+autoload -Uz add-zsh-hook add-zle-hook-widget
+add-zsh-hook preexec _terminal_theme_preexec
 add-zle-hook-widget line-init _terminal_theme_start
 add-zle-hook-widget line-finish _terminal_theme_stop
 zle -N _terminal_theme_dark
