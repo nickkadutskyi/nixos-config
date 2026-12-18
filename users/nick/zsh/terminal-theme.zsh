@@ -30,7 +30,7 @@ _terminal_theme_preexec() {
     shift words
   done
   case ${words[1]:t} in
-    nvim|vim|vi|btop|devenv|process-compose|htop|top|less|man|fzf|viddy|lazygit|yazi|ssh|codex|claude|opencode|fg)
+    nvim|vim|vi|btop|devenv|process-compose|htop|top|less|man|fzf|select-project|prd|viddy|lazygit|yazi|ssh|codex|claude|opencode|fg)
       _terminal_theme_refresh=1 ;;
   esac
 }
@@ -49,6 +49,25 @@ _terminal_theme_start() {
 _terminal_theme_stop() {
   [[ -t 2 && $TERM != dumb ]] && print -rnu2 -- $'\e[?2031l'
 }
+
+# fzf widgets borrow the terminal without triggering preexec or line-init.
+# Call the original shell function and recheck even when the picker is cancelled.
+_terminal_theme_fzf_widget() {
+  _terminal_theme_stop
+  {
+    "$WIDGET" "$@"
+  } always {
+    _terminal_theme_refresh=1
+    _terminal_theme_start
+  }
+}
+
+for _fzf_widget in fzf-history-widget fzf-file-widget fzf-cd-widget; do
+  if [[ ${widgets[$_fzf_widget]-} == user:$_fzf_widget ]]; then
+    zle -N "$_fzf_widget" _terminal_theme_fzf_widget
+  fi
+done
+unset _fzf_widget
 
 _terminal_theme_dark() { _terminal_theme_apply dark }
 _terminal_theme_light() { _terminal_theme_apply light }
