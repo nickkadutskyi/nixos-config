@@ -227,6 +227,8 @@ in
     casks = [
       "1password" # 1Password 8 main app
       "amp-app"
+      "antigravity-cli"
+      "antigravity"
       "betterzip"
       "bibdesk" # reference manager
       "chatgpt"
