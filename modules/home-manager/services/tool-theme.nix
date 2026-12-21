@@ -177,6 +177,11 @@ in
           lightThemePath = "${config.xdg.configHome}/process-compose/jb-light.yaml";
           darkThemePath = "${config.xdg.configHome}/process-compose/jb-dark.yaml";
         };
+        hunk = {
+          mainConfigPath = "${config.xdg.configHome}/hunk/config-active.toml";
+          lightThemePath = "${config.xdg.configHome}/hunk/config-light.toml";
+          darkThemePath = "${config.xdg.configHome}/hunk/config-dark.toml";
+        };
         fzf = {
           mainConfigPath = "${config.xdg.configHome}/fzf/fzfrc";
           lightThemePath = "${config.xdg.configHome}/fzf/light.fzfrc";

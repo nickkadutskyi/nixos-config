@@ -1,4 +1,5 @@
-theme = "jb-dark"
+# Nix adds a `jb` theme copied from jb-dark or jb-light (see default.nix).
+theme = "jb"
 mode = "auto"
 line_numbers = true
 cursor_line = "number"

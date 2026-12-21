@@ -30,7 +30,7 @@ _terminal_theme_preexec() {
     shift words
   done
   case ${words[1]:t} in
-    nvim|vim|vi|btop|devenv|process-compose|htop|top|less|man|fzf|select-project|prd|viddy|lazygit|yazi|ssh|codex|claude|opencode|fg)
+    nvim|vim|vi|btop|devenv|process-compose|hunk|htop|top|less|man|fzf|select-project|prd|viddy|lazygit|yazi|ssh|codex|claude|opencode|fg)
       _terminal_theme_refresh=1 ;;
   esac
 }

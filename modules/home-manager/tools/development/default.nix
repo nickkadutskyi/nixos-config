@@ -9,6 +9,16 @@ let
   inherit (pkgs.stdenv.hostPlatform) isDarwin;
 
   select-project = (import ./select-project.nix { inherit pkgs config; });
+
+  # Hunk can't pair custom themes with the terminal's appearance, so `jb`
+  # is defined per appearance. The theme-reload extension picks one to match
+  # the terminal; tool-theme's config-active.toml is the default.
+  hunkConfig = builtins.fromTOML (builtins.readFile ./hunk/config.toml);
+  hunkConfigFor =
+    mode:
+    (pkgs.formats.toml { }).generate "hunk-config-${mode}.toml" (
+      recursiveUpdate hunkConfig { themes.jb = hunkConfig.themes."jb-${mode}"; }
+    );
   cfg = config.tools.development;
 
   # Turns commit signing off or back on for the current repo only, in git's
@@ -108,7 +118,11 @@ in
     # Env vars
     #------------------------------------------------------------------------
     xdg.configFile = {
-      "hunk/config.toml".source = ./hunk/config.toml;
+      "hunk/config-light.toml".source = hunkConfigFor "light";
+      "hunk/config-dark.toml".source = hunkConfigFor "dark";
+      "hunk/config.toml".source =
+        config.lib.file.mkOutOfStoreSymlink "${config.xdg.configHome}/hunk/config-active.toml";
+      "hunk/extensions/theme-reload.ts".source = ./hunk/extensions/theme-reload.ts;
       "ideavim/ideavimrc".text = ''
         source ${./vim/vimrc}
         ${builtins.readFile ./vim/ideavimrc}
@@ -120,6 +134,12 @@ in
       };
       "opencode/opencode.json".source = ./opencode/opencode.json;
     };
+    home.activation.hunkTheme = mkIf (!config.services.tool-theme.enable) (
+      lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+        run ln -sf "${config.xdg.configHome}/hunk/config-light.toml" "${config.xdg.configHome}/hunk/config-active.toml"
+      ''
+    );
+
     #---------------------------------------------------------------------
     # Packages
     #---------------------------------------------------------------------
