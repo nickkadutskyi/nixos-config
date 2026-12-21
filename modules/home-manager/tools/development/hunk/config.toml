@@ -1,5 +1,4 @@
 theme = "jb-dark"
-mode = "split"
 line_numbers = true
 cursor_line = "number"
 wrap_lines = false
