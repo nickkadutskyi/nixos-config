@@ -1,4 +1,5 @@
 theme = "jb-dark"
+mode = "auto"
 line_numbers = true
 cursor_line = "number"
 wrap_lines = false
