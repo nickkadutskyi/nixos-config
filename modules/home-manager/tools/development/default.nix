@@ -108,6 +108,7 @@ in
     # Env vars
     #------------------------------------------------------------------------
     xdg.configFile = {
+      "hunk/config.toml".source = ./hunk/config.toml;
       "ideavim/ideavimrc".text = ''
         source ${./vim/vimrc}
         ${builtins.readFile ./vim/ideavimrc}

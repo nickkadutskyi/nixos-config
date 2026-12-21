@@ -1,0 +1,99 @@
+theme = "jb-dark"
+mode = "split"
+line_numbers = true
+cursor_line = "number"
+wrap_lines = false
+hunk_headers = false
+sidebar = false
+# Home Manager owns this file. Keep interactive view changes session-local.
+prompt_save_view_preferences = false
+
+[keybindings]
+"hunk.review.nextHunk" = ["]", "f7"]
+"hunk.review.previousHunk" = ["[", "shift+f7"]
+
+# Based on jb.nvim's IntelliJ palette. Hunk treats replacements as a
+# deletion and an addition, so use Changed for inline edits on both sides.
+[themes.jb-dark]
+base = "github-dark-default"
+label = "IntelliJ Dark"
+background = "#1E1F22"
+panel = "#2B2D30"
+panelAlt = "#26282B"
+border = "#393B40"
+accent = "#6B9BFA"
+accentMuted = "#25324D"
+text = "#BCBEC4"
+muted = "#868A91"
+lineNumberBg = "#1E1F22"
+lineNumberFg = "#6F737A"
+contextBg = "#1E1F22"
+contextContentBg = "#1E1F22"
+addedBg = "#294436"
+removedBg = "#484A4A"
+addedContentBg = "#385570"
+removedContentBg = "#385570"
+movedAddedBg = "#25323E"
+movedRemovedBg = "#25323E"
+addedSignColor = "#73BD79"
+removedSignColor = "#DB5C5C"
+selectedHunk = "#214283"
+fileNew = "#73BD79"
+fileDeleted = "#DB5C5C"
+fileModified = "#70AEFF"
+
+[themes.jb-dark.syntax_scopes]
+"source" = "#BCBEC4"
+"comment" = "#7A7E85"
+"punctuation.definition.comment" = "#7A7E85"
+"keyword" = "#CF8E6D"
+"keyword.operator" = "#BCBEC4"
+"storage" = "#CF8E6D"
+"constant.language" = "#CF8E6D"
+"constant.numeric" = "#2AACB8"
+"string" = "#6AAB73"
+"punctuation.definition.string" = "#6AAB73"
+"entity.name.function" = "#56A8F5"
+"variable.other.property" = "#C77DBB"
+
+[themes.jb-light]
+base = "github-light-default"
+label = "IntelliJ Light"
+background = "#FFFFFF"
+panel = "#F7F8FA"
+panelAlt = "#F2F3F5"
+border = "#DFE1E5"
+accent = "#3574F0"
+accentMuted = "#D4E2FF"
+text = "#000000"
+muted = "#6C707E"
+lineNumberBg = "#FFFFFF"
+lineNumberFg = "#818594"
+contextBg = "#FFFFFF"
+contextContentBg = "#FFFFFF"
+addedBg = "#BEE6BE"
+removedBg = "#D6D6D6"
+addedContentBg = "#C2D8F2"
+removedContentBg = "#C2D8F2"
+movedAddedBg = "#E7EFFA"
+movedRemovedBg = "#E7EFFA"
+addedSignColor = "#208A3C"
+removedSignColor = "#C72C36"
+selectedHunk = "#A6D2FF"
+fileNew = "#208A3C"
+fileDeleted = "#C72C36"
+fileModified = "#005FCC"
+
+[themes.jb-light.syntax_scopes]
+"source" = "#000000"
+"comment" = "#8C8C8C"
+"punctuation.definition.comment" = "#8C8C8C"
+"keyword" = "#0033B3"
+"keyword.operator" = "#000000"
+"storage" = "#0033B3"
+"constant.language" = "#0033B3"
+"constant.numeric" = "#1750EB"
+"string" = "#067D17"
+"punctuation.definition.string" = "#067D17"
+"entity.name.function" = "#00627A"
+"variable.other.property" = "#871094"
