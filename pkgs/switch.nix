@@ -46,6 +46,38 @@ pkgs.writeShellScriptBin "switch"
   ''
     set -euo pipefail
 
+    # Rex Program Status Protocol (OSC 7501). The terminal routes each
+    # report to the right pane, including over ssh -t.
+    status_sequence() {
+      local msg
+      msg=$(printf '%s' "$2" | ${pkgs.coreutils}/bin/base64 -w0) || return 0
+      printf '\033]7501;state=%s:app=switch:msg=%s%s\033\\' "$1" "$msg" "''${3:+:kind=$3}"
+    }
+
+    report() {
+      if [ -t 2 ]; then
+        status_sequence "$@" >&2 || :
+      fi
+    }
+
+    LINK_DIR=""
+    RESULT="Switch finished"
+    finish() {
+      local code=$?
+      if [ -n "$LINK_DIR" ]; then
+        rm -rf "$LINK_DIR" || :
+      fi
+      case "$code" in
+        0) report done "$RESULT" ;;
+        130|143) report idle "Switch cancelled" ;;
+        *) report error "Switch failed (exit $code)" ;;
+      esac
+    }
+    trap finish EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    report working "Starting switch"
+
     DRY_RUN=0
     YES=0
     for arg in "$@"; do
@@ -131,9 +163,12 @@ pkgs.writeShellScriptBin "switch"
       local dir=$1 name
       name=$(basename "$dir")
 
+      [ -d "$dir/.jj" ] || [ -d "$dir/.git" ] || return 0
+      report working "Fetching $name (check for SSH approval)"
+      say "$name: fetching (approve in 1Password if it asks)..."
+
       if [ -d "$dir/.jj" ]; then
         local jjr=(${jj} -R "$dir" --quiet) origin parent state
-        say "$name: fetching (approve in 1Password if it asks)..."
         if ! as_user ${timeout} 30 "''${jjr[@]}" git fetch 2>/dev/null; then
           warn "$name: fetch failed or timed out (offline? 1Password not approved?), using it as it is"
           return 0
@@ -170,8 +205,7 @@ pkgs.writeShellScriptBin "switch"
         # gets changes. This avoids a 1Password prompt for every switch.
         as_user "''${jjr[@]}" --config signing.behavior=drop new "$origin"
         say "$name: moved to origin's main (''${origin:0:12})"
-      elif [ -d "$dir/.git" ]; then
-        say "$name: fetching (approve in 1Password if it asks)..."
+      else
         if ! as_user ${timeout} 30 ${git} -C "$dir" fetch --quiet 2>/dev/null; then
           warn "$name: fetch failed or timed out (offline? 1Password not approved?), using it as it is"
           return 0
@@ -258,12 +292,17 @@ pkgs.writeShellScriptBin "switch"
     as_root() {
       if [ "$IS_ROOT" -eq 1 ]; then
         "$@"
+      elif [ -t 2 ]; then
+        # Let sudo emit blocked only if it actually prompts. Never retry
+        # an activation command to discover whether it needed a password.
+        sudo -H -p "$(status_sequence blocked 'Enter your sudo password' auth)[sudo] password for %p: " "$@"
       else
         sudo -H "$@"
       fi
     }
 
     if [ "$DRY_RUN" -eq 1 ]; then
+      RESULT="Dry run finished for $HOST"
       say "would build $TARGET ''${OVERRIDE[*]}, show the diff and activate it"
       exit 0
     fi
@@ -272,8 +311,8 @@ pkgs.writeShellScriptBin "switch"
     # at it, so the automatic GC can't delete it during the diff or while sudo
     # waits for a password.
     LINK_DIR=$(as_user mktemp -d)
-    trap 'rm -rf "$LINK_DIR"' EXIT
 
+    report working "Building $HOST"
     say "building $TARGET..."
     # rom draws the build from Nix's internal-JSON log. Determinate Nix adds
     # tracing records (types 10113 and 10114) that rom ignores with a warning,
@@ -289,11 +328,13 @@ pkgs.writeShellScriptBin "switch"
         ${pkgs.dix}/bin/dix diff "$CURRENT" "$OUT" || warn "dix diff failed"
       fi
     elif [ "$YES" -eq 0 ]; then
+      RESULT="$HOST unchanged, activation skipped"
       say "this machine already runs $OUT"
       if [ ! -t 0 ]; then
         say "not activating it again (pass --yes to)"
         exit 0
       fi
+      report blocked "Activate $HOST again?" permission
       read -r -p "Activate it again? [y/N] " answer || answer=""
       case "$answer" in
         [yY] | [yY][eE][sS]) ;;
@@ -303,9 +344,12 @@ pkgs.writeShellScriptBin "switch"
           ;;
       esac
     fi
+    report working "Setting the system profile for $HOST"
     say "activating $OUT..."
     as_root "$NIX_ENV" -p /nix/var/nix/profiles/system --set "$OUT"
     rm -rf "$LINK_DIR"
+    LINK_DIR=""
+    report working "Activating $HOST"
     ${
       if pkgs.stdenv.hostPlatform.isDarwin then
         ''as_root "$OUT"/activate''
@@ -366,4 +410,5 @@ pkgs.writeShellScriptBin "switch"
             fi
           fi''
     }
+    RESULT="Activated $HOST"
   ''
