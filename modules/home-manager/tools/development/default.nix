@@ -120,8 +120,7 @@ in
     xdg.configFile = {
       "hunk/config-light.toml".source = hunkConfigFor "light";
       "hunk/config-dark.toml".source = hunkConfigFor "dark";
-      "hunk/config.toml".source =
-        config.lib.file.mkOutOfStoreSymlink "${config.xdg.configHome}/hunk/config-active.toml";
+      "hunk/config.toml".source = config.lib.file.mkOutOfStoreSymlink "${config.xdg.configHome}/hunk/config-active.toml";
       "hunk/extensions/theme-reload.ts".source = ./hunk/extensions/theme-reload.ts;
       "ideavim/ideavimrc".text = ''
         source ${./vim/vimrc}
