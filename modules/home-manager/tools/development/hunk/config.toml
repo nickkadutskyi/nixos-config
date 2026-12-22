@@ -2,7 +2,7 @@
 theme = "jb"
 mode = "auto"
 line_numbers = true
-cursor_line = "number"
+cursor_line = "row"
 wrap_lines = false
 hunk_headers = false
 sidebar = false
