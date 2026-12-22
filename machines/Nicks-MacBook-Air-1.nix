@@ -58,6 +58,10 @@
     systemd.network.networks."10-ethernet" = {
       matchConfig.Type = "ether";
       networkConfig.DHCP = "yes";
+      # networkd identifies itself by a generated ID, for which the router
+      # doesn't hand out the address reserved for this adapter's MAC. The
+      # mba1_initrd SSH hosts expect that address.
+      dhcpV4Config.ClientIdentifier = "mac";
     };
     # Answer pending disk-unlock prompts on SSH login, then leave a shell for
     # rescue. Uses /etc/profile because root's home in the systemd initrd is
