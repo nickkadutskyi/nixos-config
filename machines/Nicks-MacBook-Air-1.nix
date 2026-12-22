@@ -179,6 +179,18 @@
   '';
   # acpi_listen for lid-closed-unplug-grace.
   services.acpid.enable = true;
+  # Apple's firmware ramps the fan up too late: under full load the CPU reached
+  # its 105 C limit and throttled with the fan below half speed. mbpfan's
+  # defaults raise the speed from 55-58 C and reach the maximum at 78 C.
+  services.mbpfan.enable = true;
+  # Two cores (four threads) and 8 GB of RAM. The defaults allow 4 jobs x 4
+  # threads, which can run out of memory when several large packages compile at
+  # once. 3 x 3 overlaps a little on purpose: a large package building alone
+  # gets most of the CPU, and small ones still build three at a time.
+  nix.settings = {
+    max-jobs = 3;
+    cores = 3;
+  };
   # GNOME keeps the only display on with the lid closed, so on the charger the
   # backlight (and the Apple logo, which it lights) stays on. Turn the display
   # off when the lid closes and on when it opens, like macOS. GNOME also turns
