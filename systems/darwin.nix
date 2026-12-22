@@ -226,22 +226,14 @@ in
     };
     casks = [
       "1password" # 1Password 8 main app
-      "amp-app"
-      "antigravity-cli"
-      "antigravity"
       "betterzip"
       "bibdesk" # reference manager
-      "chatgpt"
       "cleanshot"
-      "claude"
-      "claude-code@latest"
-      "codex"
       "discord"
       "flashspace"
       "ghostty@tip"
       "google-chrome"
       "gpg-suite"
-      "grok-build"
       "hazel"
       "jetbrains-toolbox"
       "karabiner-elements"
@@ -263,7 +255,6 @@ in
       "zoom"
     ];
     brews = [
-      "ampcode/tap/ampcode"
       {
         name = "caddy";
         restart_service = true;
@@ -271,7 +262,6 @@ in
       "ca-certificates"
       "ncurses"
       "dunglas/frankenphp/frankenphp"
-      "opencode"
       "xz"
     ];
     global.autoUpdate = false;

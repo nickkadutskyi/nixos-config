@@ -45,9 +45,14 @@
     pkgs.xclip
     pkgs.tree-sitter
     pkgs.clang
-    # The Macs get Codex from Homebrew
-    inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.codex
-  ];
+  ]
+  # The AI apps the Macs get from Homebrew (darwin-personal.nix). The Amp app
+  # has no Linux build.
+  ++ (with inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}; [
+    antigravity-hub
+    chatgpt
+    claude-desktop
+  ]);
 
   programs._1password.enable = true;
   programs._1password-gui = {

@@ -13,6 +13,8 @@
 let
   homeDir = config.home.homeDirectory;
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+  # Coding agents built by numtide, updated several times a day.
+  llmAgents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
   # Each personal machine's Rex label, as its Rex app and the other machines'
   # Rex hosts know it.
   rexLabels = {
@@ -51,6 +53,15 @@ in
     pkgs.sops-edit
     pkgs.sops-enroll
     pkgs.nerd-fonts.jetbrains-mono
+
+    # ----------------------------------------------------------------
+    # Coding agents (Codex is under programs.codex below; the apps, Amp
+    # and Grok Build come from Homebrew in systems/darwin-personal.nix)
+    # ----------------------------------------------------------------
+    llmAgents.antigravity-cli
+    llmAgents.claude-code
+    llmAgents.hunk # configured in tools.development
+    llmAgents.opencode
 
     # ----------------------------------------------------------------
     # Cloud CLIs
@@ -121,12 +132,12 @@ in
   #---------------------------------------------------------------------
   # Codex
   #---------------------------------------------------------------------
-  # Codex comes from Homebrew. The app keeps writing to ~/.codex/config.toml
-  # (project trust, plugins, MCP servers), so these keys are merged into it on
-  # each switch instead of replacing the file.
+  # The app keeps writing to ~/.codex/config.toml (project trust, plugins, MCP
+  # servers), so these keys are merged into it on each switch instead of
+  # replacing the file.
   programs.codex = {
     enable = true;
-    package = null;
+    package = llmAgents.codex;
     mutableSettings = true;
     settings = {
       approval_policy = "on-request";

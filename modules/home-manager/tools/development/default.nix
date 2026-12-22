@@ -144,7 +144,6 @@ in
     #---------------------------------------------------------------------
     home.packages = [
       pkgs.gh
-      pkgs.hunk
       pkgs.jujutsu # Alternative VCS
       pkgs.nodejs # TODO: check if need this
       pkgs.watchman # Needed for Jujutsu register-snapshot-trigger

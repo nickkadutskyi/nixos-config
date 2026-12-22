@@ -18,6 +18,22 @@
   environment.systemPackages = [
     pkgs.dnsmasq # wildcard *.test for local development
   ];
+  # AI apps install system-wide through Homebrew, which updates them sooner
+  # than llm-agents.nix. Their command-line tools come from llm-agents.nix in
+  # users/nick/personal.nix; nixos-personal.nix installs the same apps on NixOS.
+  homebrew.casks = [
+    "amp-app"
+    "antigravity"
+    "chatgpt"
+    "claude"
+    # Grok Build stays here: llm-agents.nix's grok is still on 1.x.
+    "grok-build"
+  ];
+  homebrew.brews = [
+    # Sourcegraph's own tap has each release within minutes.
+    "ampcode/tap/ampcode"
+  ];
+
   # Set Git commit hash for darwin-version.
   system.configurationRevision = inputs.self.rev or inputs.self.dirtyRev or null;
 
