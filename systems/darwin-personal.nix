@@ -28,6 +28,8 @@
     "claude"
     # Grok Build stays here: llm-agents.nix's grok is still on 1.x.
     "grok-build"
+    # Database client; it isn't in nixpkgs.
+    "tablepro"
   ];
   homebrew.brews = [
     # Sourcegraph's own tap has each release within minutes.
