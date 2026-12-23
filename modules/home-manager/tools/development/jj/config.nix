@@ -83,6 +83,8 @@
   [ui]
   default-command = "log"
   merge-editor = "neovim"
+  # For split, squash -i, commit -i, restore -i and diffedit.
+  diff-editor = "neovim"
 
   [git]
   private-commits = "description(glob:'private:*')"
@@ -91,86 +93,22 @@
   # Automatically track all bookmarks from origin
   auto-track-bookmarks = "glob:*"
 
+  # diffview-plus.nvim as the diff editor and merge tool. The Neovim config
+  # loads the plugin when one of its commands runs. `:wqa` accepts the result
+  # and `:cq` cancels.
   [merge-tools.neovim]
-  program = "sh"
-  edit-args = [
-    "-c",
-    """
-      set -eu
-      rm -f "$right/JJ-INSTRUCTIONS"
-      git -C "$left" init -q
-      git -C "$left" add -A
-      git -C "$left" commit -q -m baseline --allow-empty # create parent commit
-      mv "$left/.git" "$right"
-      git -C "$right" add --intent-to-add -A # create current working copy
-      (cd "$right"; nvim -c "lua require('lazy').load({plugins = {'diffview.nvim'}})" -c DiffviewOpen)
-      git -C "$right" diff-index --quiet --cached HEAD && { echo "No changes done, aborting split."; exit 1; }
-      git -C "$right" commit -q -m split # create commit on top of parent including changes
-      git -C "$right" restore . # undo changes in modified files
-      git -C "$right" reset .   # undo --intent-to-add
-      git -C "$right" clean -q -df # remove untracked files
-    """
-  ]
+  program = "nvim"
+  # Everything starts included: undo what you don't want on the new side.
+  # Keep $output: without it the unified layout has no old side, and `do`
+  # empties the file.
+  edit-args = ["-c", "DiffviewDiffDirs $left $right $output"]
+  # OURS | result | THEIRS. The git markers also show the base, and the
+  # mappings that choose a side only understand that style. The paths contain the
+  # file's name, so escape them for names with spaces.
   merge-args = [
     "-c",
-    """
-      # 3-way merge helper for jj resolve using Neovim + diffview.nvim
-      # $left   – OURS   side
-      # $base   – BASE   side (merge ancestor)
-      # $right  – THEIRS side
-      # $output – file path where jj expects the merged result
-
-      set -eu
-
-      # Extract the actual filename from jj's output path
-      # $output has format: /path/to/temp/output_filename.ext
-      output_basename="$(basename "$output")"
-      actual_filename="''${output_basename#output_}"
-
-      # Use the actual filename to preserve original name and extension
-      merge_file="$actual_filename"
-
-      # Create a temporary directory that will double as a tiny git repo
-      work="$(mktemp -d)"
-      trap 'rm -rf "$work"' EXIT
-
-      (
-        cd "$work"
-        git init -q
-        git config user.name "Merge Tool"
-        git config user.email "merge@example.com"
-
-        # Create base commit with the common ancestor
-        cat "$base" > "$merge_file"
-        git add "$merge_file"
-        git commit -q -m "base"
-
-        # Create "ours" branch with our changes
-        git checkout -q -b ours
-        cat "$left" > "$merge_file"
-        git add "$merge_file"
-        git commit -q -m "ours"
-
-        # Create "theirs" branch with their changes
-        git checkout -q main
-        git checkout -q -b theirs
-        cat "$right" > "$merge_file"
-        git add "$merge_file"
-        git commit -q -m "theirs"
-
-        # Create a merge conflict by attempting to merge theirs into ours
-        git checkout -q ours
-        git merge --no-commit theirs || true
-
-        # Now we have a conflicted file that Diffview's merge tool can handle
-        # Launch Neovim with Diffview - it will detect the merge state and open merge tool
-        nvim -c "lua require('lazy').load({plugins={'diffview.nvim'}})" \
-             -c 'DiffviewOpen' \
-             "$merge_file"
-
-        # Copy the resolved text back to the path jj provided
-        cat "$merge_file" > "$output"
-      )
-    """
+    'execute "DiffviewMergeFiles" join(map(["$output", "$left", "$right"], "fnameescape(v:val)"))',
   ]
+  merge-tool-edits-conflict-markers = true
+  conflict-marker-style = "git"
 ''
