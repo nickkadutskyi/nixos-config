@@ -13,6 +13,33 @@
 let
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
   homeDir = config.home.homeDirectory;
+  # Empties package manager caches; anything still needed is downloaded again.
+  cleanPackageCaches = pkgs.writeShellApplication {
+    name = "clean-package-caches";
+    runtimeInputs = [ pkgs.nodejs ];
+    text = ''
+      status=0
+      run() {
+        echo "== $(date) $*"
+        "$@" || status=1
+      }
+
+      if [ -x /opt/homebrew/bin/brew ]; then
+        run env HOMEBREW_NO_AUTO_UPDATE=1 /opt/homebrew/bin/brew cleanup -s --prune=all
+      fi
+      run npm cache verify
+      # Each pnpm major only prunes its own store version (v10, v11). Outside a
+      # shell pnpm doesn't see XDG_DATA_HOME, so name the store.
+      store="${config.xdg.dataHome}/pnpm/store"
+      if [ -d "$store/v10" ]; then
+        run ${lib.getExe pkgs.pnpm_10} store prune --store-dir "$store"
+      fi
+      if [ -d "$store/v11" ]; then
+        run ${lib.getExe pkgs.pnpm_11} store prune --store-dir "$store"
+      fi
+      exit "$status"
+    '';
+  };
   syncHomeDir = homeDir + "/Library/Mobile\ Documents/com\~apple\~CloudDocs/Sync/HOME";
   cfgSync = syncHomeDir + "/.config";
 in
@@ -30,6 +57,24 @@ in
   services.snippety-helper = {
     enable = true;
     commands.address = ./snippety-helper/address.sh;
+  };
+
+  # Runs daily at 12:30, or when the Mac next wakes.
+  launchd.agents.clean-package-caches = {
+    enable = true;
+    config = {
+      ProgramArguments = [ (lib.getExe cleanPackageCaches) ];
+      StartCalendarInterval = [
+        {
+          Hour = 12;
+          Minute = 30;
+        }
+      ];
+      ProcessType = "Background";
+      LowPriorityIO = true;
+      StandardOutPath = "${homeDir}/Library/Logs/clean-package-caches.log";
+      StandardErrorPath = "${homeDir}/Library/Logs/clean-package-caches.log";
+    };
   };
 
   #---------------------------------------------------------------------
