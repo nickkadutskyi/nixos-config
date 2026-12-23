@@ -101,17 +101,16 @@ in
   # "Wake for network access" in System Settings (pmset womp).
   networking.wakeOnLan.enable = true;
 
-  # Drop system generations older than 7 days weekly (keeping the newest 5),
-  # so daily GC can reclaim what they held. launchd runs a missed calendar
-  # interval when the Mac wakes.
+  # Drop system generations older than 3 days daily (keeping the newest 3),
+  # shortly before nix.gc so it can reclaim what they held. launchd runs a
+  # missed calendar interval when the Mac wakes.
   launchd.daemons.prune-system-generations = {
     path = [ config.nix.package ];
-    script = "${pkgs.prune-generations}/bin/prune-generations /nix/var/nix/profiles/system 7 5";
+    script = "${pkgs.prune-generations}/bin/prune-generations /nix/var/nix/profiles/system 3 3";
     serviceConfig = {
       StartCalendarInterval = [
         {
-          Weekday = 0;
-          Hour = 12;
+          Hour = 3;
           Minute = 0;
         }
       ];
