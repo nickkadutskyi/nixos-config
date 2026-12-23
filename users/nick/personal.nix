@@ -146,6 +146,14 @@ in
     };
   };
 
+  # shared.nix links ~/.config/nvim to this checkout, which Nix doesn't create.
+  home.activation.nvimProjectCheck = lib.hm.dag.entryAfter [ "linkGeneration" ] /* bash */ ''
+    if [[ ! -d "${homeDir}/Developer/nvim" ]]; then
+      warnEcho "Neovim has no config because ${homeDir}/Developer/nvim is missing. Get it with:"
+      warnEcho "  jj git clone --colocate git@github.com:nickkadutskyi/nvim.git ${homeDir}/Developer/nvim"
+    fi
+  '';
+
   xdg.configFile = {
     "1Password/ssh/agent.toml".text = import ./1p/ssh/agent.nix { inherit machine; };
     "ghostty/config".text = import ./ghostty/config.nix { inherit isDarwin; };
