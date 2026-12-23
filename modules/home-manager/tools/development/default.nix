@@ -24,8 +24,8 @@ let
   # Turns commit signing off or back on for the current repo only, in git's
   # local config and jj's repo config, e.g. for local-only repos where
   # 1Password prompts are just noise. `on` removes the overrides so the
-  # global settings apply again. jj runs with --ignore-working-copy so that
-  # a snapshot doesn't sign (and prompt) while signing is being turned off.
+  # global settings apply again. jj signs only on push, so that is what gets
+  # turned off there.
   repo-signing = pkgs.writeShellApplication {
     name = "repo-signing";
     runtimeInputs = [
@@ -50,7 +50,7 @@ let
             git config --local tag.gpgSign false
           fi
           if $is_jj; then
-            jj config set --repo signing.behavior drop
+            jj config set --repo revsets.git-sign-on-push "none()"
           fi
           ;;
         on)
@@ -59,6 +59,8 @@ let
             git config --local --unset tag.gpgSign || true
           fi
           if $is_jj; then
+            jj config unset --repo revsets.git-sign-on-push 2>/dev/null || true
+            # Set by older versions of this script.
             jj config unset --repo signing.behavior 2>/dev/null || true
           fi
           ;;
@@ -73,7 +75,7 @@ let
         echo "git: commit.gpgSign=$(git config --get commit.gpgSign || echo false)"
       fi
       if $is_jj; then
-        echo "jj:  signing.behavior=$(jj config get signing.behavior 2>/dev/null || echo unset)"
+        echo "jj:  revsets.git-sign-on-push=$(jj config get revsets.git-sign-on-push 2>/dev/null || echo unset)"
       fi
     '';
   };

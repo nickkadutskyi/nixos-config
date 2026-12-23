@@ -18,8 +18,13 @@
   [snapshot]
   max-new-file-size = 3097152
 
+  # Commits are signed only by `jj git push` (revsets.git-sign-on-push). Every jj command,
+  # even `jj log`, can snapshot the working copy, and signing there would ask
+  # 1Password each time. Watchman's snapshots also run outside any Rex pane, so
+  # they would ask on this machine instead of the one you sit at, and hold the
+  # repo lock while they wait.
   [signing]
-  behavior = "own"
+  behavior = "drop"
   backend = "ssh"
   key = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINUOOm/kpbXdO0Zg7XzDK3W67QUCZ/jutXK8w+pgoZqq'
 
@@ -58,6 +63,7 @@
   "fork_history(to, from)" = "fork_point(to | from)..@"
 
   [revsets]
+  git-sign-on-push = "~signed() & mine()"
   bookmark-advance-to = 'closest_pushable(@)'
 
   [template-aliases]
