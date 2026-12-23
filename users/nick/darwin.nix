@@ -150,6 +150,9 @@ in
     "Library/Application\ Support/BibDesk/TypeInfo.plist".source = ./bibdesk/TypeInfo.plist;
     # Adds my custom templates to BibDesk
     "Library/Application\ Support/BibDesk/Templates/mdApaTemplate.txt".source = ./bibdesk/Templates/mdApaTemplate.txt;
+    # Matches TablePro to the jb colors in Neovim and the terminal
+    "Library/Application Support/TablePro/Themes/jb-light.json".source = ./tablepro/jb-light.json;
+    "Library/Application Support/TablePro/Themes/jb-dark.json".source = ./tablepro/jb-dark.json;
     ".local/scripts".source = config.lib.file.mkOutOfStoreSymlink (syncHomeDir + "/scripts");
     ".local/bin/rex".source =
       config.lib.file.mkOutOfStoreSymlink "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex";

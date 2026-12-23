@@ -1,0 +1,57 @@
+{
+  "schema": 4,
+  "id": "user.jb-light",
+  "name": "JB Light",
+  "author": "jb.nvim",
+  "appearance": "light",
+  "window": {
+    "background": "#F7F8FA"
+  },
+  "editor": {
+    "background": "#FFFFFF",
+    "text": "#080808",
+    "cursor": "#000000",
+    "selection": "#A6D2FF",
+    "currentLine": "#F5F8FE",
+    "currentStatement": "#BAA8FF26",
+    "lineNumber": "#AEB3C2",
+    "invisibles": "#ADADAD",
+    "syntax": {
+      "keyword": "#0033B3",
+      "string": "#067D17",
+      "number": "#1750EB",
+      "comment": "#8C8C8C",
+      "null": "#0033B3",
+      "operator": "#080808",
+      "function": "#00627A",
+      "type": "#0033B3"
+    }
+  },
+  "dataGrid": {
+    "background": "#FFFFFF",
+    "text": "#080808",
+    "alternateRow": "#F5F8FE",
+    "headerBackground": "#F7F8FA",
+    "headerText": "#000000",
+    "gridLine": "#EBECF0",
+    "rowNumber": "#AEB3C2",
+    "selection": "#A6D2FF",
+    "selectionText": "#080808",
+    "inactiveSelection": "#B5B7BD",
+    "focusBorder": "#4573E8",
+    "nullValue": "#8C8C8C",
+    "boolTrue": "#0033B3",
+    "boolFalse": "#0033B3",
+    "string": "#067D17",
+    "number": "#1750EB",
+    "dateTime": "#00627A",
+    "binary": "#7A7A7A",
+    "json": "#067D17",
+    "uuid": "#871094",
+    "enum": "#9E880D",
+    "modified": "#C2D8F2",
+    "inserted": "#BEE6BE",
+    "deleted": "#D6D6D6",
+    "deletedText": "#767A8A"
+  }
+}

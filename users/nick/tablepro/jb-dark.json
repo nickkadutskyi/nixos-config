@@ -1,0 +1,57 @@
+{
+  "schema": 4,
+  "id": "user.jb-dark",
+  "name": "JB Dark",
+  "author": "jb.nvim",
+  "appearance": "dark",
+  "window": {
+    "background": "#2B2D30"
+  },
+  "editor": {
+    "background": "#191A1C",
+    "text": "#BCBEC4",
+    "cursor": "#CED0D6",
+    "selection": "#214283",
+    "currentLine": "#1F2024",
+    "currentStatement": "#3D7A4926",
+    "lineNumber": "#4B5059",
+    "invisibles": "#6F737A",
+    "syntax": {
+      "keyword": "#CF8E6D",
+      "string": "#6AAB73",
+      "number": "#2AACB8",
+      "comment": "#7A7E85",
+      "null": "#CF8E6D",
+      "operator": "#BCBEC4",
+      "function": "#57AAF7",
+      "type": "#CF8E6D"
+    }
+  },
+  "dataGrid": {
+    "background": "#191A1C",
+    "text": "#BCBEC4",
+    "alternateRow": "#191A1C",
+    "headerBackground": "#2B2D30",
+    "headerText": "#DFE1E5",
+    "gridLine": "#323438",
+    "rowNumber": "#4B5059",
+    "selection": "#214283",
+    "selectionText": "#BCBEC4",
+    "inactiveSelection": "#4C4F56",
+    "focusBorder": "#4573E8",
+    "nullValue": "#7A7E85",
+    "boolTrue": "#CF8E6D",
+    "boolFalse": "#CF8E6D",
+    "string": "#6AAB73",
+    "number": "#2AACB8",
+    "dateTime": "#57AAF7",
+    "binary": "#868A91",
+    "json": "#6AAB73",
+    "uuid": "#C77DBB",
+    "enum": "#B3AE60",
+    "modified": "#385570",
+    "inserted": "#294436",
+    "deleted": "#484A4A",
+    "deletedText": "#868A91"
+  }
+}
