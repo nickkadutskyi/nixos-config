@@ -234,7 +234,6 @@ in
       "google-chrome"
       "gpg-suite"
       "hazel"
-      "jetbrains-toolbox"
       "karabiner-elements"
       "little-snitch"
       "mullvad-vpn"

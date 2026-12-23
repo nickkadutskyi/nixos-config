@@ -57,6 +57,7 @@
       # Required by VeraCrypt on Apple Silicon to mount encrypted volumes
       # "fuse-t" # FIXME: this has an error in definition
       "hhkb"
+      "jetbrains-toolbox"
       "steam"
       # "veracrypt-fuse-t"
       "vmware-fusion"
