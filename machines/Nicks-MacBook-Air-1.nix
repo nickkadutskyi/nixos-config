@@ -183,10 +183,6 @@
   '';
   # acpi_listen for lid-closed-unplug-grace.
   services.acpid.enable = true;
-  # Apple's firmware ramps the fan up too late: under full load the CPU reached
-  # its 105 C limit and throttled with the fan below half speed. mbpfan's
-  # defaults raise the speed from 55-58 C and reach the maximum at 78 C.
-  services.mbpfan.enable = true;
   # Two cores (four threads) and 8 GB of RAM. The defaults allow 4 jobs x 4
   # threads, which can run out of memory when several large packages compile at
   # once. 3 x 3 overlaps a little on purpose: a large package building alone
