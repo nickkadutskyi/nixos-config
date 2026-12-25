@@ -76,7 +76,10 @@ in
 
     # rex-ssh-agent's forwarder finds this machine's app by it.
     "rex.client.label" = config.services.rex-ssh-agent.label;
-    "rex.client.remoteControl" = true;
+    # Off, because it lets every server the app is connected to act in it: send
+    # keys, open URLs, start sessions. x2400 and karinas-laptop must not reach
+    # back into the personal machines.
+    "rex.client.remoteControl" = false;
     "rex.server.web-client-origin-patterns" = [ "https://rex.superlogical.com" ];
     # Each machine sets its own rex.server.tailnet-hostname.
     "rex.server.tailnet-enabled" = true;

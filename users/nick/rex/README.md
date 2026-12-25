@@ -14,14 +14,18 @@ it reads the new preferences on launch. After reopening, run in a Rex terminal:
 ```sh
 rex config check
 rex config reload
-rex do import_jb_themes
 ```
 
-The last command imports and selects both themes through Rex's own importer.
+Then run **Import JB Light and Dark Themes** from the command palette.
+`rex do import_jb_themes` works only while Remote Control is on in Settings >
+General > Client Info. It's off here, since it lets every server the app is
+connected to act in the app.
+
+The action imports and selects both themes through Rex's own importer.
 Run it once per Mac and again after changing theme colors; Rex copies imports
 into its preferences rather than watching the source files. Existing custom
 themes are not replaced by Home Manager. Rex may create another imported theme
-when this command is repeated. Appearance follows the system.
+when this action is repeated. Appearance follows the system.
 
 `Cmd+Shift+J` writes the current terminal screen and scrollback to a temporary
 text file and pastes its shell-quoted path. `Cmd+Option+Shift+J` opens that file
