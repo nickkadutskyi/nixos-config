@@ -20,7 +20,14 @@
     "usb_storage"
     "sd_mod"
   ];
-  boot.initrd.kernelModules = [ "wl" ];
+  boot.initrd.kernelModules = [
+    "wl"
+    # Disconnecting the battery resets the hardware clock to 2017, and Tailscale
+    # can't connect with a clock that far off. systemd restores the last saved
+    # time at boot, but loading this clock driver sets the time from the
+    # hardware again. Load it here, before the saved time is restored.
+    "rtc_cmos"
+  ];
   boot.kernelModules = [
     "kvm-intel"
     "wl"
