@@ -154,10 +154,13 @@ in
   # tailscaled writes split DNS files itself and rejects symlinks outside /etc/resolver.
   environment.etc."resolver/ts.net".enable = false;
 
-  environment.systemPackages = [ pkgs.neovim-nightly ];
+  environment.systemPackages = [
+    pkgs.macmon
+    pkgs.neovim-nightly
+  ];
 
   environment.shellAliases = {
-    mon = "macmon";
+    mon = "macmon -i 2000";
   };
 
   # Enable macOS built-in Apache
@@ -262,7 +265,6 @@ in
         restart_service = true;
       }
       "ca-certificates"
-      "macmon"
       "ncurses"
       "dunglas/frankenphp/frankenphp"
       "xz"
