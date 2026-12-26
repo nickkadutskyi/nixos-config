@@ -6,12 +6,14 @@ _terminal_theme_apply() {
   if [[ -n $mode ]]; then
     export FZF_DEFAULT_OPTS_FILE=$base/fzf/$mode.fzfrc
     export RIPGREP_CONFIG_PATH=$base/ripgrep/.ripgreprc-$mode
+    export LEAF_THEME=jb-$mode
     _grep_theme=$base/grep/grep-colors-$mode
     _history_theme=$base/zsh/zsh-hist-sub-$mode
     _completion_theme=$base/zsh/zsh-theme-$mode
   else
     export FZF_DEFAULT_OPTS_FILE=$base/fzf/fzfrc
     export RIPGREP_CONFIG_PATH=$base/ripgrep/.ripgreprc
+    unset LEAF_THEME
     _grep_theme=$base/grep/grep-theme
     _history_theme=$base/zsh/zsh-hist-sub-theme
     _completion_theme=$base/zsh/zsh-theme-theme
@@ -30,7 +32,7 @@ _terminal_theme_preexec() {
     shift words
   done
   case ${words[1]:t} in
-    nvim|vim|vi|btop|devenv|process-compose|hunk|htop|top|less|man|fzf|select-project|prd|viddy|lazygit|yazi|ssh|codex|claude|opencode|fg)
+    nvim|vim|vi|btop|devenv|process-compose|hunk|htop|top|less|man|fzf|select-project|prd|viddy|lazygit|yazi|leaf|ssh|codex|claude|opencode|fg)
       _terminal_theme_refresh=1 ;;
   esac
 }

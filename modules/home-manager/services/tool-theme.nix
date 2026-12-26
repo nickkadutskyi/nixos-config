@@ -182,6 +182,11 @@ in
           lightThemePath = "${config.xdg.configHome}/hunk/config-light.toml";
           darkThemePath = "${config.xdg.configHome}/hunk/config-dark.toml";
         };
+        leaf = {
+          mainConfigPath = "${config.xdg.configHome}/leaf/themes/jb-active.toml";
+          lightThemePath = "${config.xdg.configHome}/leaf/themes/jb-light.toml";
+          darkThemePath = "${config.xdg.configHome}/leaf/themes/jb-dark.toml";
+        };
         fzf = {
           mainConfigPath = "${config.xdg.configHome}/fzf/fzfrc";
           lightThemePath = "${config.xdg.configHome}/fzf/light.fzfrc";
