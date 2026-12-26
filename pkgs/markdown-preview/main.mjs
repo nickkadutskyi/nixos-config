@@ -249,6 +249,7 @@ const respond = async (request, response) => {
 <html data-appearance="${shown.appearance}">
 <meta charset="utf-8">
 <title>${escape(path.basename(real))}</title>
+<style>${fs.readFileSync(path.join(import.meta.dirname, 'page.css'), 'utf8')}</style>
 <style>${fs.readFileSync(themeFile, 'utf8')}</style>
 <body><main>${content}</main><script src="/_/page.js"></script></body>
 </html>`);

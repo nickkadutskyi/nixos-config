@@ -1,0 +1,39 @@
+/*
+ * Diagrams in every theme. The theme comes after this and can change it.
+ *
+ * A diagram that is wider than the text may use the whole pane. page.js sets
+ * --width to the size it was drawn at.
+ */
+
+div.diagram {
+  cursor: zoom-in;
+}
+
+/* Not in lists and quotes, which are not in the middle of the page */
+main > div.diagram {
+  position: relative;
+  left: 50%;
+  width: max(100%, min(var(--width, 0px), 100vw - 48px));
+  transform: translateX(-50%);
+}
+
+/* A clicked diagram, over the page. It is never smaller than it was drawn. */
+.diagram-full {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  overflow: auto;
+  padding: 24px;
+  box-sizing: border-box;
+  background: var(--background);
+  cursor: zoom-out;
+}
+
+.diagram-full svg {
+  flex: none;
+  width: max(100%, var(--width)) !important;
+  max-width: none !important;
+  height: auto;
+  margin: auto;
+}

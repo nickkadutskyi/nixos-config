@@ -1,4 +1,5 @@
-// Runs in the previewed page: draws Mermaid diagrams and loads saved changes.
+// Runs in the previewed page: draws Mermaid diagrams, opens them full screen,
+// and loads saved changes.
 const diagrams = new Map();
 const root = document.documentElement;
 
@@ -67,9 +68,53 @@ const drawDiagrams = async (main) => {
     const figure = document.createElement('div');
     figure.className = 'diagram';
     figure.innerHTML = diagrams.get(key);
+    figure.style.setProperty('--width', `${figure.firstElementChild.viewBox.baseVal.width}px`);
     block.replaceWith(figure);
   }
 };
+
+// Shows a diagram over the page, with the clicked point in the middle
+const full = { index: -1, view: null, drag: null };
+const closeFull = () => {
+  full.view?.remove();
+  full.view = null;
+};
+const openFull = (figure, x = 0.5, y = 0.5) => {
+  closeFull();
+  full.index = [...document.querySelectorAll('div.diagram')].indexOf(figure);
+  full.view = document.createElement('div');
+  full.view.className = 'diagram-full';
+  full.view.tabIndex = -1;
+  full.view.style.setProperty('--width', figure.style.getPropertyValue('--width'));
+  full.view.append(figure.firstElementChild.cloneNode(true));
+  document.body.append(full.view);
+  full.view.scrollLeft = full.view.scrollWidth * x - full.view.clientWidth / 2;
+  full.view.scrollTop = full.view.scrollHeight * y - full.view.clientHeight / 2;
+  full.view.focus();
+};
+document.addEventListener('click', (event) => {
+  // The end of a drag is not a click
+  if (full.drag?.moved) return;
+  if (full.view) return closeFull();
+  const figure = event.target.closest('div.diagram');
+  if (!figure || event.target.closest('a')) return;
+  const box = figure.firstElementChild.getBoundingClientRect();
+  openFull(figure, (event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height);
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') closeFull();
+});
+document.addEventListener('mousedown', (event) => {
+  full.drag = { x: event.clientX, y: event.clientY, moved: false };
+  if (full.view) event.preventDefault();
+});
+document.addEventListener('mousemove', (event) => {
+  if (!full.view || !full.drag || !event.buttons) return;
+  const [x, y] = [event.clientX - full.drag.x, event.clientY - full.drag.y];
+  if (!full.drag.moved && Math.hypot(x, y) < 5) return;
+  full.view.scrollBy(-x, -y);
+  full.drag = { x: event.clientX, y: event.clientY, moved: true };
+});
 
 const update = async () => {
   const response = await fetch('?content');
@@ -79,6 +124,13 @@ const update = async () => {
   // Drawn before it is shown, so the page keeps its scroll position
   await drawDiagrams(main);
   document.querySelector('main').replaceWith(main);
+  if (!full.view) return;
+  // Keep showing the same diagram, as it is now
+  const { scrollLeft, scrollTop } = full.view;
+  const figure = document.querySelectorAll('div.diagram')[full.index];
+  if (!figure) return closeFull();
+  openFull(figure);
+  full.view.scrollTo(scrollLeft, scrollTop);
 };
 
 // One at a time, so an older update can't replace a newer one

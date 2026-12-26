@@ -11,6 +11,7 @@ pkgs.runCommand "markdown-preview" { nativeBuildInputs = [ pkgs.makeWrapper ]; }
   mkdir -p $out/share/markdown-preview
   cp ${./main.mjs} $out/share/markdown-preview/main.mjs
   cp ${./page.js} $out/share/markdown-preview/page.js
+  cp ${./page.css} $out/share/markdown-preview/page.css
   cp ${./highlight.lua} $out/share/markdown-preview/highlight.lua
   tar -xzf ${mermaid} -C $out/share/markdown-preview --strip-components=2 package/dist/mermaid.min.js
   makeWrapper ${pkgs.lib.getExe pkgs.nodejs} $out/bin/markdown-preview \
