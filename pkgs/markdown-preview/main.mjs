@@ -28,6 +28,7 @@ const usage = `Usage: markdown-preview [options] FILE
   --start-appearance light|dark
                             start with this one, then follow the system.
                             Default: ask the terminal
+  --title TEXT              name the pane this instead of FILE
   --serve                   only print the address, don't open Ladybird`;
 const { values: options, positionals } = parseArgs({
   allowPositionals: true,
@@ -35,6 +36,7 @@ const { values: options, positionals } = parseArgs({
     theme: { type: 'string' },
     appearance: { type: 'string' },
     'start-appearance': { type: 'string' },
+    title: { type: 'string' },
     serve: { type: 'boolean' },
     help: { type: 'boolean', short: 'h' },
   },
@@ -269,6 +271,14 @@ const askShownTerminal = async () => {
   });
   return askTerminal();
 };
+
+// Names the pane after the file as it was asked for. The empty title gives the
+// name back to the terminal.
+if (!options.serve && process.stdout.isTTY) {
+  const title = (options.title ?? positionals[0]).replace(/\p{Cc}/gu, '');
+  process.stdout.write(`\x1b]2;${title}\x07`);
+  process.on('exit', () => process.stdout.write('\x1b]2;\x07'));
+}
 
 // Finds the code colors while the terminal answers
 render(file).catch(() => {});
