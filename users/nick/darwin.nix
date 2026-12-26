@@ -42,6 +42,12 @@ let
   };
   syncHomeDir = homeDir + "/Library/Mobile\ Documents/com\~apple\~CloudDocs/Sync/HOME";
   cfgSync = syncHomeDir + "/.config";
+  # btop can't tell efficiency (E) cores from performance (P) ones on a Mac, so
+  # the CPU name above its core list says which are which.
+  btopCpuNames = {
+    Nicks-Mac-mini-0 = "M2 Pro C0-3=E C4-9=P";
+    Nicks-MacBook-Air-0 = "M2 C0-3=E C4-7=P";
+  };
 in
 {
   #---------------------------------------------------------------------
@@ -108,6 +114,23 @@ in
   home.sessionPath = [
     "/Applications/FlashSpace.app/Contents/Resources"
   ];
+
+  # btop saves its own settings to btop.conf, so set only this one. After
+  # btopTheme, which creates the file, and before toolTheme, which makes a
+  # running btop reload it.
+  home.activation.btopCpuName = lib.mkIf (btopCpuNames ? ${machine}) (
+    lib.hm.dag.entryBetween [ "toolTheme" ] [ "btopTheme" ] /* bash */ ''
+      btopConfig="${config.xdg.configHome}/btop/btop.conf"
+      btopCpuName='custom_cpu_name = "${btopCpuNames.${machine}}"'
+      if [[ -f "$btopConfig" && ! -L "$btopConfig" ]] && ! grep -qxF "$btopCpuName" "$btopConfig"; then
+        if grep -qE '^[[:space:]]*custom_cpu_name[[:space:]]*=' "$btopConfig"; then
+          run ${pkgs.gnused}/bin/sed -i -E "s/^[[:space:]]*custom_cpu_name[[:space:]]*=.*/$btopCpuName/" "$btopConfig"
+        else
+          printf '\n%s\n' "$btopCpuName" | run tee -a "$btopConfig" >/dev/null
+        fi
+      fi
+    ''
+  );
 
   # Karabiner refuses to use a read-only symlinked karabiner.json ("cannot be saved safely"),
   # so copy it as a regular writable file instead. A differing file is backed up first.
