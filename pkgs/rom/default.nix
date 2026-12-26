@@ -33,7 +33,9 @@ let
           [[ $(${ps} -o stat= -p $$) == *+* ]] || return
           { exec 5<>/dev/tty; } 2>/dev/null || return
           saved=$(${stty} -g <&5) || return
-          trap '${stty} "$saved" <&5' EXIT
+          # macOS sets a flag of its own (PENDIN) when it leaves raw mode, so
+          # stty restores everything but complains that the result differs.
+          trap '${stty} "$saved" <&5 2>/dev/null' EXIT
           trap 'exit 130' INT TERM HUP
           ${stty} -echo -icanon min 1 time 0 <&5
           printf '\e]11;?\e\\\e[c' >&5
