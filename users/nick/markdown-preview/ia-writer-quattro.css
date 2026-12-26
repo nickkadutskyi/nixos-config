@@ -83,7 +83,8 @@
 }
 
 body {
-  max-width: 38em;
+  /* About 72 characters: most letters are narrower than the 0 that ch measures */
+  max-width: 66ch;
   box-sizing: content-box;
   margin: 0 auto;
   padding: 48px 24px;
