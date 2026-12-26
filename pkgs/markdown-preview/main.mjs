@@ -29,7 +29,8 @@ const usage = `Usage: markdown-preview [options] FILE
   --start-appearance light|dark
                             start with this one, then follow the system.
                             Default: ask the terminal
-  --title TEXT              name the pane this instead of FILE
+  --title TEXT              name the pane this instead of FILE. Pages opened
+                            from a link are named the same way
   --follow SOCKET           scroll like the editor that listens on this Unix
                             socket. It sends a line of JSON for each position,
                             see scrollToEditor in page.js
@@ -57,7 +58,7 @@ for (const name of ['appearance', 'start-appearance']) {
 if (!fs.statSync(positionals[0], { throwIfNoEntry: false })?.isFile()) die(`no such file: ${positionals[0]}`);
 
 const file = fs.realpathSync(positionals[0]);
-// :MarkdownPreview in the nvim repository checks for the same extensions
+// The settings in the nvim repository have the same extensions
 const isMarkdown = (name) => /\.(md|markdown|mdown|mkdn?|mdx)$/i.test(name);
 if (!isMarkdown(file)) die(`not a Markdown file: ${file}`);
 const config = path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'markdown-preview');
@@ -65,6 +66,25 @@ const configFile = path.join(config, 'config.json');
 const theme = options.theme ?? (fs.existsSync(configFile) ? JSON.parse(fs.readFileSync(configFile, 'utf8')).theme : '');
 const themeFile = path.join(config, 'themes', `${path.basename(theme)}.css`);
 if (!fs.existsSync(themeFile)) die(`no theme "${theme}" in ${path.dirname(themeFile)}`);
+
+// Names the pane after the page it shows. FILE keeps the name it was asked for
+// with. The others are relative to the same folder, unless FILE is absolute, or
+// they are outside of that folder and FILE is not.
+const title = (options.title ?? positionals[0]).replace(/\p{Cc}/gu, '');
+const base = file.endsWith(path.sep + title) ? file.slice(0, -title.length) : fs.realpathSync('.');
+const nameOf = (name) => {
+  if (name === file) return title;
+  const relative = path.relative(base, name);
+  const outside = relative.startsWith('..') && !title.startsWith('..');
+  return (path.isAbsolute(title) || outside ? name : relative).replace(/\p{Cc}/gu, '');
+};
+// The relay shows the titles once it runs, see relay.c
+const pane = { title, relay: null };
+const namePane = (name) => {
+  if (!pane.relay || nameOf(name) === pane.title) return;
+  pane.title = nameOf(name);
+  pane.relay.write(`${pane.title}\n`);
+};
 
 // Links and images may point anywhere in the repository
 const findRoot = (dir) => {
@@ -264,6 +284,7 @@ const respond = async (request, response) => {
     response.writeHead(200, { 'content-type': 'text/event-stream' });
     response.write(':ok\n\n');
     if (!watched.has(real)) watchPage(real);
+    namePane(real);
     watched.get(real).clients.add(response);
     if (real === file && editor.position) response.write(`event: scroll\ndata: ${editor.position}\n\n`);
     request.on('close', () => watched.get(real).clients.delete(response));
@@ -305,7 +326,6 @@ const askShownTerminal = async () => {
 // Names the pane after the file as it was asked for. The empty title gives the
 // name back to the terminal.
 if (!options.serve && process.stdout.isTTY) {
-  const title = (options.title ?? positionals[0]).replace(/\p{Cc}/gu, '');
   process.stdout.write(`\x1b]2;${title}\x07`);
   process.on('exit', () => process.stdout.write('\x1b]2;\x07'));
 }
@@ -390,7 +410,9 @@ server.listen(0, '127.0.0.1', () => {
     ],
     { stdio: ['inherit', 'inherit', 'inherit', 'pipe'] },
   );
-  readline.createInterface({ input: ladybird.stdio[3] }).on('line', (line) => {
+  pane.relay = ladybird.stdio[3];
+  pane.relay.on('error', () => {});
+  readline.createInterface({ input: pane.relay }).on('line', (line) => {
     terminal.reports = true;
     if (line !== 'supported') show(line);
   });

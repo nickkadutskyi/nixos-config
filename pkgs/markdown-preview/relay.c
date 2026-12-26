@@ -4,6 +4,9 @@
  * dark (mode 2031), so this reads them on the way and writes "light" or "dark"
  * to file descriptor 3, or "supported" when the terminal knows the mode.
  *
+ * Lines that arrive on file descriptor 3 become the title of the terminal.
+ * Writing it from another program could break up what Ladybird draws.
+ *
  * https://github.com/contour-terminal/contour/blob/master/docs/vt-extensions/color-palette-update-notifications.md
  */
 #define _GNU_SOURCE
@@ -77,6 +80,39 @@ static void watch(const char *bytes, size_t length) {
   }
 }
 
+/* Follows the output and returns whether it is between two sequences */
+static bool between(const char *bytes, size_t length) {
+  static enum { TEXT, ESCAPE, CONTROL, STRING, STRING_ESCAPE } state;
+  static int rest; /* of a UTF-8 character */
+  for (const char *end = bytes + length; bytes < end; bytes++) {
+    unsigned char byte = *bytes;
+    if (state == STRING) {
+      /* Images are long strings, so this skips to where one can end */
+      const char *escape = memchr(bytes, '\x1b', end - bytes);
+      const char *bell = memchr(bytes, '\a', (escape ? escape : end) - bytes);
+      if (!escape && !bell) break;
+      bytes = bell ? bell : escape;
+      state = bell ? TEXT : STRING_ESCAPE;
+    } else if (state == STRING_ESCAPE) {
+      state = byte == '\\' ? TEXT : STRING;
+    } else if (byte == '\x1b') {
+      state = ESCAPE;
+      rest = 0;
+    } else if (state == ESCAPE) {
+      if (byte == '[') state = CONTROL;
+      else if (strchr("]P_^X", byte)) state = STRING;
+      else if (byte >= '0') state = TEXT;
+    } else if (state == CONTROL) {
+      if (byte >= '@' && byte <= '~') state = TEXT;
+    } else if (byte >= 0xc0) {
+      rest = byte >= 0xf0 ? 3 : byte >= 0xe0 ? 2 : 1;
+    } else {
+      rest = byte >= 0x80 && rest > 0 ? rest - 1 : 0;
+    }
+  }
+  return state == TEXT && rest == 0;
+}
+
 int main(int count, char **arguments) {
   struct termios original;
   struct winsize size;
@@ -105,15 +141,18 @@ int main(int count, char **arguments) {
   const char *ask = "\x1b[?2031$p\x1b[?2031h";
   send(STDOUT_FILENO, ask, strlen(ask));
 
-  static char input[4096], output[65536];
+  static char input[4096], output[65536], title[4096];
+  size_t named = 0;
+  bool titles = true, ready = true;
   size_t start = 0, end = 0;
   bool open = true;
   for (;;) {
     struct pollfd files[] = {
         {open && start == end ? STDIN_FILENO : -1, POLLIN, 0},
         {terminal, start < end ? POLLIN | POLLOUT : POLLIN, 0},
+        {titles && named < sizeof title ? REPORTS : -1, POLLIN, 0},
     };
-    if (poll(files, 2, -1) < 0) {
+    if (poll(files, 3, -1) < 0) {
       if (errno == EINTR) continue;
       break;
     }
@@ -135,8 +174,23 @@ int main(int count, char **arguments) {
     }
     if (files[1].revents & (POLLIN | POLLHUP | POLLERR)) {
       ssize_t length = read(terminal, output, sizeof output);
-      if (length > 0) send(STDOUT_FILENO, output, length);
-      else if (length == 0 || (errno != EINTR && errno != EAGAIN)) break;
+      if (length > 0) {
+        send(STDOUT_FILENO, output, length);
+        ready = between(output, length);
+      } else if (length == 0 || (errno != EINTR && errno != EAGAIN)) break;
+    }
+    if (files[2].revents) {
+      ssize_t length = read(REPORTS, title + named, sizeof title - named);
+      if (length > 0) named += length;
+      else if (length == 0 || errno != EINTR) titles = false;
+    }
+    for (char *line; ready && (line = memchr(title, '\n', named));) {
+      size_t length = line - title;
+      send(STDOUT_FILENO, "\x1b]2;", 4);
+      send(STDOUT_FILENO, title, length);
+      send(STDOUT_FILENO, "\a", 1);
+      named -= length + 1;
+      memmove(title, line + 1, named);
     }
   }
 
