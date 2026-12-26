@@ -3,7 +3,8 @@
 //
 // Looks come from a theme: a CSS file in ~/.config/markdown-preview/themes,
 // picked by "theme" in ../config.json. Themes can load the font files in
-// ../fonts from /_/fonts/NAME. Nix writes all of them, see
+// ../fonts from /_/fonts/NAME, and ones installed on this machine from
+// /_/installed/POSTSCRIPT-NAME. Nix writes all of them, see
 // modules/home-manager/tools/markdown-preview.nix.
 import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -180,6 +181,19 @@ const images = {
   '.svg': 'image/svg+xml',
   '.webp': 'image/webp',
 };
+// Finds an installed font by its PostScript name. Ladybird only looks in some
+// folders and misses, for example, fonts that a font manager activated.
+const findFont = async (name) => {
+  const script = `ObjC.import('AppKit');
+    const url = $.NSFontDescriptor.fontDescriptorWithNameSize('${name}', 0).objectForKey('NSCTFontFileURLAttribute');
+    url.isNil() ? '' : url.path.js`;
+  const { stdout } =
+    process.platform === 'darwin'
+      ? await run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', script])
+      : await run('fc-list', [`:postscriptname=${name}`, '--format', '%{file}\n']);
+  return stdout.split('\n')[0];
+};
+
 const watched = new Map();
 const modified = (name) => fs.statSync(name, { throwIfNoEntry: false })?.mtimeMs;
 
@@ -195,8 +209,11 @@ const respond = async (request, response) => {
   }
 
   const pathname = decodeURIComponent(url.pathname);
-  if (pathname.startsWith('/_/fonts/')) {
-    const font = path.join(config, 'fonts', path.basename(pathname));
+  const installed = /^\/_\/installed\/([\w-]+)$/.exec(pathname)?.[1];
+  if (installed || pathname.startsWith('/_/fonts/')) {
+    const font = installed
+      ? await findFont(installed).catch(() => '')
+      : path.join(config, 'fonts', path.basename(pathname));
     if (!fs.statSync(font, { throwIfNoEntry: false })?.isFile()) return response.writeHead(404).end('Not found');
     response.writeHead(200, { 'content-type': 'font/sfnt' });
     return response.end(fs.readFileSync(font));

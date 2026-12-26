@@ -5,7 +5,8 @@
  *
  * The page sets data-appearance to light or dark. Mermaid diagrams take their
  * colors from the variables below, so every theme has to set them. Font files
- * come from tools.markdown-preview.fonts, as /_/fonts/NAME. Code comes
+ * come from tools.markdown-preview.fonts, as /_/fonts/NAME, or from the fonts
+ * installed on the machine, as /_/installed/POSTSCRIPT-NAME. Code comes
  * colored with Neovim's colorscheme in --light and --dark; a theme can style
  * [data-capture^="keyword"] and the like instead.
  *
@@ -13,20 +14,33 @@
  * ones blended over the background.
  */
 
-/* TX-02 where it is installed. Not in the font-family below, because Ladybird on
-   Linux replaces a missing font there with a similar one, here an italic. */
+/* TX-02 in the weights the terminal uses, or JetBrains Mono without it */
 @font-face {
   font-family: "Code";
-  font-weight: 100 800;
+  font-weight: 100 500;
   font-style: normal;
-  src: local("TX-02 Regular"), local("TX-02"), url("/_/fonts/JetBrainsMono%5Bwght%5D.ttf");
+  src: url("/_/installed/TX-02-Retina"), url("/_/fonts/JetBrainsMono%5Bwght%5D.ttf");
 }
 
 @font-face {
   font-family: "Code";
-  font-weight: 100 800;
+  font-weight: 100 500;
   font-style: italic;
-  src: local("TX-02 Oblique"), url("/_/fonts/JetBrainsMono-Italic%5Bwght%5D.ttf");
+  src: url("/_/installed/TX-02-RetinaOblique"), url("/_/fonts/JetBrainsMono-Italic%5Bwght%5D.ttf");
+}
+
+@font-face {
+  font-family: "Code";
+  font-weight: 600 900;
+  font-style: normal;
+  src: url("/_/installed/TX-02-Bold"), url("/_/fonts/JetBrainsMono%5Bwght%5D.ttf");
+}
+
+@font-face {
+  font-family: "Code";
+  font-weight: 600 900;
+  font-style: italic;
+  src: url("/_/installed/TX-02-BoldOblique"), url("/_/fonts/JetBrainsMono-Italic%5Bwght%5D.ttf");
 }
 
 :root[data-appearance="light"] {
@@ -527,6 +541,9 @@ code,
 pre,
 kbd {
   font-family: "Code", monospace;
+  /* Like the editor in IntelliJ: no ligatures, and the ss01 letter shapes */
+  font-variant-ligatures: none;
+  font-feature-settings: "ss01";
 }
 
 :root[data-appearance="light"] [data-capture] {
