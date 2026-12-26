@@ -55,10 +55,12 @@ if (positionals.length !== 1) die(usage);
 for (const name of ['appearance', 'start-appearance']) {
   if (options[name] && !['light', 'dark'].includes(options[name])) die(`--${name} is light or dark`);
 }
-if (!fs.statSync(positionals[0], { throwIfNoEntry: false })?.isFile()) die(`no such file: ${positionals[0]}`);
+// Connect before checking the file so the editor sees even a failed preview exit.
+const socket = options.follow && net.connect(options.follow);
+if (socket) socket.on('error', () => {});
 
+if (!fs.statSync(positionals[0], { throwIfNoEntry: false })?.isFile()) die(`no such file: ${positionals[0]}`);
 const file = fs.realpathSync(positionals[0]);
-// The settings in the nvim repository have the same extensions
 const isMarkdown = (name) => /\.(md|markdown|mdown|mkdn?|mdx)$/i.test(name);
 if (!isMarkdown(file)) die(`not a Markdown file: ${file}`);
 const config = path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'markdown-preview');
@@ -72,18 +74,19 @@ if (!fs.existsSync(themeFile)) die(`no theme "${theme}" in ${path.dirname(themeF
 // they are outside of that folder and FILE is not.
 const title = (options.title ?? positionals[0]).replace(/\p{Cc}/gu, '');
 const base = file.endsWith(path.sep + title) ? file.slice(0, -title.length) : fs.realpathSync('.');
-const nameOf = (name) => {
-  if (name === file) return title;
-  const relative = path.relative(base, name);
-  const outside = relative.startsWith('..') && !title.startsWith('..');
-  return (path.isAbsolute(title) || outside ? name : relative).replace(/\p{Cc}/gu, '');
-};
 // The relay shows the titles once it runs, see relay.c
 const pane = { title, relay: null };
 const namePane = (name) => {
-  if (!pane.relay || nameOf(name) === pane.title) return;
-  pane.title = nameOf(name);
-  pane.relay.write(`${pane.title}\n`);
+  if (!pane.relay) return;
+  let next = title;
+  if (name !== file) {
+    const relative = path.relative(base, name);
+    const outside = relative.startsWith('..') && !title.startsWith('..');
+    next = (path.isAbsolute(title) || outside ? name : relative).replace(/\p{Cc}/gu, '');
+  }
+  if (next === pane.title) return;
+  pane.title = next;
+  pane.relay.write(`${next}\n`);
 };
 
 // Links and images may point anywhere in the repository
@@ -361,26 +364,24 @@ const show = (appearance) => {
 // system's light or dark. Only changes count, the preview may have started with
 // another one.
 const terminal = { reports: false };
-const systemFile = path.join(config, 'appearance');
-const readSystem = async () => (await fs.promises.readFile(systemFile, 'utf8').catch(() => '')).trim();
-const system = { appearance: await readSystem() };
-const followSystem = async () => {
-  const appearance = await readSystem();
-  if (!['light', 'dark'].includes(appearance) || appearance === system.appearance) return;
-  system.appearance = appearance;
-  show(appearance);
-};
-
-watch(systemFile, () => {
-  if (!options.appearance && !terminal.reports) followSystem();
-});
+if (!options.appearance) {
+  const systemFile = path.join(config, 'appearance');
+  const readSystem = async () => (await fs.promises.readFile(systemFile, 'utf8').catch(() => '')).trim();
+  let previous = await readSystem();
+  watch(systemFile, async () => {
+    if (terminal.reports) return;
+    const appearance = await readSystem();
+    if (!['light', 'dark'].includes(appearance) || appearance === previous) return;
+    previous = appearance;
+    show(appearance);
+  });
+}
 process.on('exit', () => fs.rmSync(temp, { recursive: true, force: true }));
 
 // The editor notices that the preview is gone when this connection closes
-if (options.follow) {
-  const socket = net.connect(options.follow);
+if (socket) {
   const lines = readline.createInterface({ input: socket });
-  for (const source of [socket, lines]) source.on('error', () => {});
+  lines.on('error', () => {});
   lines.on('line', (position) => {
     editor.position = position;
     for (const client of watched.get(file)?.clients ?? []) client.write(`event: scroll\ndata: ${position}\n\n`);

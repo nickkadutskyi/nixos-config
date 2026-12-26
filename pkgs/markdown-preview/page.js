@@ -119,7 +119,7 @@ document.addEventListener('mousemove', (event) => {
 
 // Follows the editor until the page is scrolled by hand, and again when the
 // editor scrolls or its cursor moves. `points` are the places of source lines on the page.
-const follow = { position: null, active: false, points: null, frame: 0 };
+const follow = { position: null, points: null, frame: 0 };
 const findPoints = (total) => {
   const points = [{ line: 1, y: 0 }];
   for (const block of document.querySelectorAll('main [data-sourcepos]')) {
@@ -145,7 +145,7 @@ const place = (line) => {
   return before.y + (after.y - before.y) * part;
 };
 const scrollToEditor = () => {
-  if (!follow.active) return;
+  if (!follow.position) return;
   const { line, at, total } = follow.position;
   follow.points ??= findPoints(total);
   const y = place(line) - innerHeight * at;
@@ -157,7 +157,7 @@ const scrollToEditor = () => {
 };
 for (const type of ['wheel', 'mousedown', 'keydown']) {
   document.addEventListener(type, () => {
-    follow.active = false;
+    follow.position = null;
   });
 }
 // Diagrams, images and the size of the pane move the lines
@@ -194,7 +194,6 @@ const events = new EventSource('?events');
 events.onmessage = enqueue;
 events.addEventListener('scroll', (event) => {
   follow.position = JSON.parse(event.data);
-  follow.active = true;
   cancelAnimationFrame(follow.frame);
   follow.frame = requestAnimationFrame(scrollToEditor);
 });
