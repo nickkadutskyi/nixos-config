@@ -1,5 +1,5 @@
 // Runs in the previewed page: draws Mermaid diagrams, opens them full screen,
-// and loads saved changes.
+// loads saved changes, and scrolls like the editor.
 const diagrams = new Map();
 const root = document.documentElement;
 
@@ -67,6 +67,7 @@ const drawDiagrams = async (main) => {
     }
     const figure = document.createElement('div');
     figure.className = 'diagram';
+    figure.dataset.sourcepos = block.dataset.sourcepos ?? '';
     figure.innerHTML = diagrams.get(key);
     figure.style.setProperty('--width', `${figure.firstElementChild.viewBox.baseVal.width}px`);
     block.replaceWith(figure);
@@ -116,6 +117,55 @@ document.addEventListener('mousemove', (event) => {
   full.drag = { x: event.clientX, y: event.clientY, moved: true };
 });
 
+// Follows the editor until the page is scrolled by hand, and again when the
+// editor scrolls or its cursor moves. `points` are the places of source lines on the page.
+const follow = { position: null, active: false, points: null, frame: 0 };
+const findPoints = (total) => {
+  const points = [{ line: 1, y: 0 }];
+  for (const block of document.querySelectorAll('main [data-sourcepos]')) {
+    const [, first, last] = /^(\d+):\d+-(\d+):/.exec(block.dataset.sourcepos) ?? [];
+    // Footnotes are at the end of the page, wherever their source is
+    if (!first || block.closest('.footnotes')) continue;
+    const box = block.getBoundingClientRect();
+    if (!box.height) continue;
+    // The first line is at the top of the page, with the space above the text
+    if (Number(first) > 1) points.push({ line: Number(first), y: box.top + scrollY });
+    if (!block.querySelector('[data-sourcepos]')) points.push({ line: Number(last) + 1, y: box.bottom + scrollY });
+  }
+  points.push({ line: total + 1, y: root.scrollHeight });
+  return points.sort((a, b) => a.line - b.line || a.y - b.y);
+};
+// The position is { line, at, total }: `line` of `total` lines, with a fraction,
+// belongs `at` this part of the window's height, from 0 (top) to 1 (bottom)
+const place = (line) => {
+  const next = follow.points.findIndex((point) => point.line > line);
+  const after = follow.points.at(next);
+  const before = follow.points.at(next === -1 ? -1 : next - 1);
+  const part = after.line > before.line ? (line - before.line) / (after.line - before.line) : 0;
+  return before.y + (after.y - before.y) * part;
+};
+const scrollToEditor = () => {
+  if (!follow.active) return;
+  const { line, at, total } = follow.position;
+  follow.points ??= findPoints(total);
+  const y = place(line) - innerHeight * at;
+  const top = place(Math.floor(line));
+  const bottom = place(Math.floor(line) + 1);
+  // Shows all of the line if it fits
+  const fits = bottom - top <= innerHeight;
+  scrollTo(scrollX, fits ? Math.min(top, Math.max(bottom - innerHeight, y)) : y);
+};
+for (const type of ['wheel', 'mousedown', 'keydown']) {
+  document.addEventListener(type, () => {
+    follow.active = false;
+  });
+}
+// Diagrams, images and the size of the pane move the lines
+new ResizeObserver(() => {
+  follow.points = null;
+  scrollToEditor();
+}).observe(document.body);
+
 const update = async () => {
   const response = await fetch('?content');
   if (!response.ok) return;
@@ -124,6 +174,8 @@ const update = async () => {
   // Drawn before it is shown, so the page keeps its scroll position
   await drawDiagrams(main);
   document.querySelector('main').replaceWith(main);
+  follow.points = null;
+  scrollToEditor();
   if (!full.view) return;
   // Keep showing the same diagram, as it is now
   const { scrollLeft, scrollTop } = full.view;
@@ -140,6 +192,12 @@ const enqueue = () => {
 };
 const events = new EventSource('?events');
 events.onmessage = enqueue;
+events.addEventListener('scroll', (event) => {
+  follow.position = JSON.parse(event.data);
+  follow.active = true;
+  cancelAnimationFrame(follow.frame);
+  follow.frame = requestAnimationFrame(scrollToEditor);
+});
 events.addEventListener('appearance', (event) => {
   root.dataset.appearance = event.data;
   enqueue();

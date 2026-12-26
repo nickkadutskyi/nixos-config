@@ -9,6 +9,7 @@
 import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
@@ -29,6 +30,9 @@ const usage = `Usage: markdown-preview [options] FILE
                             start with this one, then follow the system.
                             Default: ask the terminal
   --title TEXT              name the pane this instead of FILE
+  --follow SOCKET           scroll like the editor that listens on this Unix
+                            socket. It sends a line of JSON for each position,
+                            see scrollToEditor in page.js
   --serve                   only print the address, don't open Ladybird`;
 const { values: options, positionals } = parseArgs({
   allowPositionals: true,
@@ -37,6 +41,7 @@ const { values: options, positionals } = parseArgs({
     appearance: { type: 'string' },
     'start-appearance': { type: 'string' },
     title: { type: 'string' },
+    follow: { type: 'string' },
     serve: { type: 'boolean' },
     help: { type: 'boolean', short: 'h' },
   },
@@ -135,30 +140,30 @@ const highlight = async (blocks) => {
 
 const convert = async (source) => {
   const extensions = ['footnotes', 'table', 'strikethrough', 'autolink', 'tasklist'].flatMap((name) => ['-e', name]);
-  const { stdout } = await run(process.env.CMARK_GFM ?? 'cmark-gfm', [...extensions, '--unsafe', source], {
+  const { stdout } = await run(process.env.CMARK_GFM ?? 'cmark-gfm', [...extensions, '--sourcepos', '--unsafe', source], {
     maxBuffer: 2 ** 27,
   });
   const blocks = [];
   const slugs = new Map();
   const html = stdout
-    .replace(/<pre><code class="language-([^"]+)">([\s\S]*?)<\/code><\/pre>/g, (_, lang, code) => {
+    .replace(/<pre( data-sourcepos="[^"]*")?><code class="language-([^"]+)">([\s\S]*?)<\/code><\/pre>/g, (_, lines = '', lang, code) => {
       // Not class "mermaid", Mermaid would draw those itself, without our colors
-      if (lang.toLowerCase() === 'mermaid') return `<pre class="diagram">${code}</pre>`;
-      return `<pre><code>\0${blocks.push({ lang: lang.toLowerCase(), code: unescape(code) }) - 1}\0</code></pre>`;
+      if (lang.toLowerCase() === 'mermaid') return `<pre class="diagram"${lines}>${code}</pre>`;
+      return `<pre${lines}><code>\0${blocks.push({ lang: lang.toLowerCase(), code: unescape(code) }) - 1}\0</code></pre>`;
     })
     .replace(
-      /<blockquote>\s*<p>\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/g,
-      (_, kind) =>
-        `<blockquote class="alert alert-${kind.toLowerCase()}"><p class="alert-title">${kind[0]}${kind.slice(1).toLowerCase()}</p><p>`,
+      /<blockquote([^>]*)>\s*<p([^>]*)>\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/g,
+      (_, quoteLines, lines, kind) =>
+        `<blockquote class="alert alert-${kind.toLowerCase()}"${quoteLines}><p class="alert-title">${kind[0]}${kind.slice(1).toLowerCase()}</p><p${lines}>`,
     )
-    .replace(/<p><\/p>/g, '')
-    .replace(/<h([1-6])>([\s\S]*?)<\/h\1>/g, (_, level, text) => {
+    .replace(/<p(?: data-sourcepos="[^"]*")?><\/p>/g, '')
+    .replace(/<h([1-6])( data-sourcepos="[^"]*")?>([\s\S]*?)<\/h\1>/g, (_, level, lines = '', text) => {
       // The same anchors as GitHub, so tables of contents work
       const words = unescape(text.replace(/<[^>]*>/g, '')).trim().toLowerCase();
       const slug = words.replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
       const count = slugs.get(slug) ?? 0;
       slugs.set(slug, count + 1);
-      return `<h${level} id="${escape(count ? `${slug}-${count}` : slug)}">${text}</h${level}>`;
+      return `<h${level} id="${escape(count ? `${slug}-${count}` : slug)}"${lines}>${text}</h${level}>`;
     });
   await highlight(blocks);
   return html.replace(/\0(\d+)\0/g, (_, index) => {
@@ -198,6 +203,8 @@ const findFont = async (name) => {
 };
 
 const watched = new Map();
+// The last position the editor sent, for a page that loads later
+const editor = { position: '' };
 const modified = (name) => fs.statSync(name, { throwIfNoEntry: false })?.mtimeMs;
 
 const respond = async (request, response) => {
@@ -236,6 +243,7 @@ const respond = async (request, response) => {
     response.write(':ok\n\n');
     if (!watched.has(real)) watched.set(real, { time: modified(real), clients: new Set() });
     watched.get(real).clients.add(response);
+    if (real === file && editor.position) response.write(`event: scroll\ndata: ${editor.position}\n\n`);
     request.on('close', () => watched.get(real).clients.delete(response));
     return;
   }
@@ -331,6 +339,17 @@ setInterval(() => {
   }
 }, 150);
 process.on('exit', () => fs.rmSync(temp, { recursive: true, force: true }));
+
+// The editor notices that the preview is gone when this connection closes
+if (options.follow) {
+  const socket = net.connect(options.follow);
+  const lines = readline.createInterface({ input: socket });
+  for (const source of [socket, lines]) source.on('error', () => {});
+  lines.on('line', (position) => {
+    editor.position = position;
+    for (const client of watched.get(file)?.clients ?? []) client.write(`event: scroll\ndata: ${position}\n\n`);
+  });
+}
 for (const signal of ['SIGHUP', 'SIGTERM', 'SIGINT']) process.on(signal, () => process.exit(1));
 
 server.listen(0, '127.0.0.1', () => {
