@@ -458,35 +458,11 @@ pkgs.writeShellScriptBin "switch"
     step activating
     ${
       if pkgs.stdenv.hostPlatform.isDarwin then
-        # bash
-        ''
-          # Reports the steps that nix-darwin ("setting up users..."),
-          # home-manager ("Activating linkGeneration") and Homebrew ("Upgrading
-          # foo") print. Lines with colors are warnings and errors.
-          follow_activation() {
-            local line
-            while IFS= read -r line; do
-              line=''${line%$'\r'}
-              case "$line" in
-                *[[:cntrl:]]*) ;;
-                *... | Activating\ * | Installing\ * | Upgrading\ * | Tapping\ *)
-                  line=''${line%...}
-                  report working "$HOST: ''${line,}"
-                  ;;
-              esac
-            done
-          }
-          if [ -t 1 ] && [ -t 3 ]; then
-            as_root "$OUT"/activate 2>&1 | ${pkgs.coreutils}/bin/tee /dev/fd/3 | follow_activation
-          else
-            as_root "$OUT"/activate
-          fi''
+        ''as_root "$OUT"/activate''
       else
         # In its own systemd unit, as nixos-rebuild does, so a dropped SSH
         # connection can't stop it halfway. The unit name is nixos-rebuild's,
-        # so the two can't activate at the same time. Its output isn't read for
-        # steps: the reader would die with the connection, and the activation
-        # with it.
+        # so the two can't activate at the same time.
         # bash
         ''
           as_root "$(command -v systemd-run)" -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER \
