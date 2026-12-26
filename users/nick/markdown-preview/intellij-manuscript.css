@@ -3,6 +3,11 @@
  * ../personal.nix adds this to the end of that theme.
  */
 
+/* A bit smaller than the 18px of iA Writer. Everything else scales with it. */
+body {
+  font-size: 16px;
+}
+
 /*
  * Columns are as wide as their content needs, like in IntelliJ, instead of all
  * the same. A table that does not fit scrolls, so words are never cut.
