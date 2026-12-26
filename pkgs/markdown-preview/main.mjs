@@ -206,6 +206,28 @@ const watched = new Map();
 // The last position the editor sent, for a page that loads later
 const editor = { position: '' };
 const modified = (name) => fs.statSync(name, { throwIfNoEntry: false })?.mtimeMs;
+// Watches the folder, because saving often replaces the file. Waits a moment
+// after a change, so a file that is still being written isn't read.
+const watch = (name, check) => {
+  const wait = { timer: null };
+  const watcher = fs.watch(path.dirname(name), () => {
+    wait.timer ??= setTimeout(() => {
+      wait.timer = null;
+      check();
+    }, 50);
+  });
+  watcher.on('error', () => {});
+};
+const watchPage = (name) => {
+  const state = { time: modified(name), clients: new Set() };
+  watched.set(name, state);
+  watch(name, () => {
+    const time = modified(name);
+    if (!time || time === state.time) return;
+    state.time = time;
+    for (const client of state.clients) client.write('data: changed\n\n');
+  });
+};
 
 const respond = async (request, response) => {
   const url = new URL(request.url, 'http://localhost');
@@ -241,7 +263,7 @@ const respond = async (request, response) => {
   if (url.searchParams.has('events')) {
     response.writeHead(200, { 'content-type': 'text/event-stream' });
     response.write(':ok\n\n');
-    if (!watched.has(real)) watched.set(real, { time: modified(real), clients: new Set() });
+    if (!watched.has(real)) watchPage(real);
     watched.get(real).clients.add(response);
     if (real === file && editor.position) response.write(`event: scroll\ndata: ${editor.position}\n\n`);
     request.on('close', () => watched.get(real).clients.delete(response));
@@ -329,15 +351,9 @@ const followSystem = async () => {
   show(appearance);
 };
 
-setInterval(() => {
+watch(systemFile, () => {
   if (!options.appearance && !terminal.reports) followSystem();
-  for (const [name, state] of watched) {
-    const time = modified(name);
-    if (!time || time === state.time) continue;
-    state.time = time;
-    for (const client of state.clients) client.write('data: changed\n\n');
-  }
-}, 150);
+});
 process.on('exit', () => fs.rmSync(temp, { recursive: true, force: true }));
 
 // The editor notices that the preview is gone when this connection closes
