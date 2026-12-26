@@ -2,3 +2,6 @@
 # Otter.nvim related files
 *.otter.*
 .DS_Store
+# Links that nix build leaves behind
+/result
+/result-*

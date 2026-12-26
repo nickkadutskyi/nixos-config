@@ -177,6 +177,12 @@ in
           lightThemePath = "${config.xdg.configHome}/process-compose/jb-light.yaml";
           darkThemePath = "${config.xdg.configHome}/process-compose/jb-dark.yaml";
         };
+        # Used when the terminal doesn't tell its background, see pkgs/rom
+        rom = {
+          mainConfigPath = "${config.xdg.configHome}/rom/theme.toml";
+          lightThemePath = "${config.xdg.configHome}/rom/jb-light.toml";
+          darkThemePath = "${config.xdg.configHome}/rom/jb-dark.toml";
+        };
         hunk = {
           mainConfigPath = "${config.xdg.configHome}/hunk/config-active.toml";
           lightThemePath = "${config.xdg.configHome}/hunk/config-light.toml";

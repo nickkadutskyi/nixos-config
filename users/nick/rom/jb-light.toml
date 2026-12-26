@@ -1,0 +1,23 @@
+# JetBrains Light. Each color is the one IntelliJ gives the closest thing in its
+# own interface, named here as in jb.nvim's intellij-palette.json.
+
+text = "reset" # the terminal's own foreground
+connector = "#AEB3C2" # Guides|IndentGuideSelected: lines of a tree
+muted = "#7A7A7A" # InlineHints|Default: notes after the text
+timer = "#606268" # UI|StatusBar
+
+planned = "#6F727F" # VCS|Labels|Tag: neutral, nothing happens yet
+running = "#3574F0" # ErrorsAndWarnings|GoSyntaxUpdate: the blue of progress bars
+completed = "#007F00" # Console|UserInput: jb.nvim uses it for DiagnosticOk
+failed = "#CD0000" # LogConsole|Error
+progress-track = "#D4D4D4" # Window|Border
+
+download = "#007A80" # ReworkedTerminal|Cyan
+upload = "#6E32E5" # ReworkedTerminal|Magenta
+host = "#835AE8" # VCS|Labels|Remote: remote branches
+log-prefix = "#5A5D6B" # VCSAnnotations|Foreground: names in front of lines
+
+cpu = "#606268" # UI|StatusBar
+cpu-serial = "#A66F00" # LogConsole|Warning
+cpu-idle = "#CD0000" # LogConsole|Error
+cpu-heavy = "#871094" # Identifiers|Constant

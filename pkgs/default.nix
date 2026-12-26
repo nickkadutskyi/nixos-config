@@ -10,6 +10,10 @@ final: prev: {
   markdown-preview = import ./markdown-preview { pkgs = final; };
   personal-setup = import ./personal-setup.nix { pkgs = final; };
   prune-generations = import ./prune-generations.nix { pkgs = final; };
+  rom = import ./rom {
+    pkgs = final;
+    inherit (prev) rom;
+  };
   silo-agent = import ./silo-agent.nix { pkgs = final; };
   sops-edit = import ./sops-edit.nix { pkgs = final; };
   sops-enroll = import ./sops-enroll.nix { pkgs = final; };

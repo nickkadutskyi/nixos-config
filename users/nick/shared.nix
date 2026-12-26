@@ -242,6 +242,8 @@ in
     "btop/themes/jb-dark.theme".source = ./btop/jb-dark.theme;
     "btop/light/jb.theme".source = ./btop/jb-light.theme;
     "btop/dark/jb.theme".source = ./btop/jb-dark.theme;
+    "rom/jb-light.toml".source = ./rom/jb-light.toml;
+    "rom/jb-dark.toml".source = ./rom/jb-dark.toml;
     "process-compose/jb-light.yaml".source = ./process-compose/jb-light-theme.yaml;
     "process-compose/jb-dark.yaml".source = ./process-compose/jb-dark-theme.yaml;
     # Home Manager protects an existing custom theme from being overwritten.

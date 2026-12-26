@@ -1,0 +1,82 @@
+--- a/rom/src/cli.rs	2026-12-26 15:15:03
++++ b/rom/src/cli.rs	2026-12-26 15:15:03
+@@ -1,7 +1,7 @@
+ //! Command-line interface and Nix/Lix process adapters.
+ 
+ use std::{
+-  collections::{HashSet, VecDeque},
++  collections::{BTreeMap, HashSet, VecDeque},
+   env::{self, VarError},
+   fs,
+   io::{self, IsTerminal, Read, Write},
+@@ -21,6 +21,7 @@
+ use etcetera::{BaseStrategy, choose_base_strategy};
+ use misstep::{OptionExt, ResultExt};
+ use pound::{External, Parse};
++use ratatui_core::style::Color;
+ use serde::Deserialize;
+ use tracing::level_filters::LevelFilter;
+ use tracing_subscriber::{
+@@ -53,6 +54,7 @@
+     LogPrefixStyle,
+     RenderConfig,
+     SummaryStyle,
++    Theme,
+     TreeDirection,
+   },
+   usage::CpuUsage,
+@@ -178,6 +180,44 @@
+   )
+ }
+ 
++/// Reads a theme: a TOML file of colors named after the fields of [`Theme`].
++///
++/// Colors are `#rrggbb`, an ANSI name, a 256-color index, or `reset` for the
++/// terminal's foreground. Colors left out keep their defaults.
++fn read_theme(path: &Path) -> misstep::Result<Theme> {
++  let text = fs::read_to_string(path)
++    .with_context(|| format!("reading {}", path.display()))?;
++  let colors = toml::from_str::<BTreeMap<String, String>>(&text)
++    .with_context(|| format!("parsing {}", path.display()))?;
++  let mut theme = Theme::default();
++  for (name, value) in colors {
++    let field = match name.as_str() {
++      "connector" => &mut theme.connector,
++      "text" => &mut theme.text,
++      "muted" => &mut theme.muted,
++      "timer" => &mut theme.timer,
++      "planned" => &mut theme.planned,
++      "running" => &mut theme.running,
++      "completed" => &mut theme.completed,
++      "failed" => &mut theme.failed,
++      "log-prefix" => &mut theme.log_prefix,
++      "host" => &mut theme.host,
++      "download" => &mut theme.download,
++      "upload" => &mut theme.upload,
++      "progress-track" => &mut theme.progress_track,
++      "cpu" => &mut theme.cpu,
++      "cpu-serial" => &mut theme.cpu_serial,
++      "cpu-idle" => &mut theme.cpu_idle,
++      "cpu-heavy" => &mut theme.cpu_heavy,
++      _ => Err(misstep::report!("unknown color {name} in {}", path.display()))?,
++    };
++    *field = value.parse::<Color>().map_err(|_| {
++      misstep::report!("invalid color {value:?} for {name} in {}", path.display())
++    })?;
++  }
++  Ok(theme)
++}
++
+ /// Nix commands that `rom` can wrap.
+ #[derive(Debug, Parse)]
+ pub enum Commands {
+@@ -295,6 +335,9 @@
+     },
+   };
+   cli.display.apply(&mut monitor);
++  if let Some(path) = env::var_os("ROM_THEME").filter(|path| !path.is_empty()) {
++    monitor.render.theme = read_theme(Path::new(&path))?;
++  }
+   let config = WrapperConfig {
+     platform: cli.platform.unwrap_or_else(cognos::Platform::detect),
+     verbose: cli.verbose,
