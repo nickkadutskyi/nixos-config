@@ -156,6 +156,10 @@ in
 
   environment.systemPackages = [ pkgs.neovim-nightly ];
 
+  environment.shellAliases = {
+    mon = "macmon";
+  };
+
   # Enable macOS built-in Apache
   services.httpd-darwin.enable = true;
   # Only this Mac's Caddy talks to Apache, so keep it off the LAN
@@ -258,6 +262,7 @@ in
         restart_service = true;
       }
       "ca-certificates"
+      "macmon"
       "ncurses"
       "dunglas/frankenphp/frankenphp"
       "xz"

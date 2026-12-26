@@ -85,4 +85,8 @@ in
   security.sudo.extraConfig = ''
     Defaults env_keep += "SSH_CONNECTION SSH_CLIENT SSH_TTY"
   '';
+
+  environment.shellAliases = {
+    mon = lib.mkDefault "btop";
+  };
 }
