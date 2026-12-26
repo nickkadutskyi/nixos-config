@@ -5,6 +5,7 @@
     ./services/snippety-helper.nix
     ./services/rex-ssh-agent.nix
     ./tools/development
+    ./tools/markdown-preview.nix
     ./tools/tizen
     ./tools/web-development.nix
   ];

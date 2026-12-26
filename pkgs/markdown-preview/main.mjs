@@ -1,0 +1,282 @@
+// Serves a Markdown file on localhost and shows it in this terminal with
+// Ladybird's terminal mode. The page updates when the file is saved.
+//
+// Looks come from a theme: a CSS file in ~/.config/markdown-preview/themes,
+// picked by "theme" in ../config.json. Nix writes both, see
+// modules/home-manager/tools/markdown-preview.nix.
+import { execFile, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import tty from 'node:tty';
+import { parseArgs, promisify } from 'node:util';
+
+const run = promisify(execFile);
+const die = (message) => {
+  console.error(`markdown-preview: ${message}`);
+  process.exit(1);
+};
+
+const usage = `Usage: markdown-preview [options] FILE
+
+  --theme NAME              use another theme than the configured one
+  --appearance light|dark   default: ask the terminal
+  --serve                   only print the address, don't open Ladybird`;
+const { values: options, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    theme: { type: 'string' },
+    appearance: { type: 'string' },
+    serve: { type: 'boolean' },
+    help: { type: 'boolean', short: 'h' },
+  },
+});
+if (options.help) {
+  console.log(usage);
+  process.exit(0);
+}
+if (positionals.length !== 1) die(usage);
+if (options.appearance && !['light', 'dark'].includes(options.appearance)) die('--appearance is light or dark');
+if (!fs.statSync(positionals[0], { throwIfNoEntry: false })?.isFile()) die(`no such file: ${positionals[0]}`);
+
+const file = fs.realpathSync(positionals[0]);
+// :MarkdownPreview in the nvim repository checks for the same extensions
+const isMarkdown = (name) => /\.(md|markdown|mdown|mkdn?|mdx)$/i.test(name);
+if (!isMarkdown(file)) die(`not a Markdown file: ${file}`);
+const config = path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'markdown-preview');
+const configFile = path.join(config, 'config.json');
+const theme = options.theme ?? (fs.existsSync(configFile) ? JSON.parse(fs.readFileSync(configFile, 'utf8')).theme : '');
+const themeFile = path.join(config, 'themes', `${path.basename(theme)}.css`);
+if (!fs.existsSync(themeFile)) die(`no theme "${theme}" in ${path.dirname(themeFile)}`);
+
+// Links and images may point anywhere in the repository
+const findRoot = (dir) => {
+  if (['.git', '.jj'].some((name) => fs.existsSync(path.join(dir, name)))) return dir;
+  return path.dirname(dir) === dir ? path.dirname(file) : findRoot(path.dirname(dir));
+};
+const root = findRoot(path.dirname(file));
+
+// Asks the terminal for its background color and its cell height in pixels.
+// Every terminal answers the last question (DA1), so nothing waits for long.
+const askTerminal = () =>
+  new Promise((resolve) => {
+    if (!process.stdin.isTTY || !process.stdout.isTTY) return resolve('');
+    const input = new tty.ReadStream(fs.openSync('/dev/tty', 'r'));
+    const chunks = [];
+    const done = () => {
+      clearTimeout(timer);
+      input.setRawMode(false);
+      input.destroy();
+      resolve(chunks.join(''));
+    };
+    const timer = setTimeout(done, 1000);
+    input.setRawMode(true);
+    input.on('data', (data) => {
+      chunks.push(data.toString('latin1'));
+      if (/\x1b\[\?[\d;]*c/.test(chunks.join(''))) done();
+    });
+    process.stdout.write('\x1b]11;?\x1b\\\x1b[16t\x1b[c');
+  });
+
+const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const unescape = (text) =>
+  text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'markdown-preview-'));
+const highlighted = new Map();
+
+// Colors code with Neovim: its parsers, and its colorscheme in light and dark.
+// Themes can use those colors (--light, --dark) or style data-capture instead.
+const highlight = async (blocks) => {
+  const missing = blocks.filter((block) => !highlighted.has(block.lang + '\n' + block.code));
+  if (!missing.length) return;
+  const input = path.join(temp, 'blocks.json');
+  const output = path.join(temp, 'colors.json');
+  fs.writeFileSync(input, JSON.stringify(missing));
+  fs.rmSync(output, { force: true });
+  await run('nvim', ['--headless', '-n', '-i', 'NONE', '-c', `luafile ${import.meta.dirname}/highlight.lua`], {
+    env: { ...process.env, PREVIEW_BLOCKS: input, PREVIEW_COLORS: output },
+    timeout: 10000,
+  }).catch(() => {});
+  if (!fs.existsSync(output)) return;
+
+  const { spans, colors } = JSON.parse(fs.readFileSync(output, 'utf8'));
+  missing.forEach((block, index) => {
+    const bytes = Buffer.from(block.code);
+    const captures = new Array(bytes.length);
+    for (const [start, end, capture] of spans[index]) captures.fill(capture, start, end);
+    const parts = [];
+    for (let start = 0, end = 0; start < bytes.length; start = end) {
+      while (end < bytes.length && captures[end] === captures[start]) end++;
+      const text = escape(bytes.subarray(start, end).toString());
+      const capture = captures[start];
+      const style = ['light', 'dark']
+        .filter((mode) => colors[mode][capture])
+        .map((mode) => `--${mode}:${colors[mode][capture].color}`);
+      if (colors.light[capture]?.italic) style.push('font-style:italic');
+      if (colors.light[capture]?.bold) style.push('font-weight:bold');
+      parts.push(capture ? `<span data-capture="${escape(capture)}" style="${style.join(';')}">${text}</span>` : text);
+    }
+    highlighted.set(block.lang + '\n' + block.code, parts.join(''));
+  });
+};
+
+const convert = async (source) => {
+  const extensions = ['footnotes', 'table', 'strikethrough', 'autolink', 'tasklist'].flatMap((name) => ['-e', name]);
+  const { stdout } = await run(process.env.CMARK_GFM ?? 'cmark-gfm', [...extensions, '--unsafe', source], {
+    maxBuffer: 2 ** 27,
+  });
+  const blocks = [];
+  const slugs = new Map();
+  const html = stdout
+    .replace(/<pre><code class="language-([^"]+)">([\s\S]*?)<\/code><\/pre>/g, (_, lang, code) => {
+      if (lang.toLowerCase() === 'mermaid') return `<pre class="mermaid">${code}</pre>`;
+      return `<pre><code>\0${blocks.push({ lang: lang.toLowerCase(), code: unescape(code) }) - 1}\0</code></pre>`;
+    })
+    .replace(
+      /<blockquote>\s*<p>\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/g,
+      (_, kind) =>
+        `<blockquote class="alert alert-${kind.toLowerCase()}"><p class="alert-title">${kind[0]}${kind.slice(1).toLowerCase()}</p><p>`,
+    )
+    .replace(/<p><\/p>/g, '')
+    .replace(/<h([1-6])>([\s\S]*?)<\/h\1>/g, (_, level, text) => {
+      // The same anchors as GitHub, so tables of contents work
+      const words = unescape(text.replace(/<[^>]*>/g, '')).trim().toLowerCase();
+      const slug = words.replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
+      const count = slugs.get(slug) ?? 0;
+      slugs.set(slug, count + 1);
+      return `<h${level} id="${escape(count ? `${slug}-${count}` : slug)}">${text}</h${level}>`;
+    });
+  await highlight(blocks);
+  return html.replace(/\0(\d+)\0/g, (_, index) => {
+    const block = blocks[index];
+    return highlighted.get(block.lang + '\n' + block.code) ?? escape(block.code);
+  });
+};
+
+// One at a time, they share the files Neovim reads and writes
+const queue = { last: Promise.resolve() };
+const render = (source) => {
+  const next = queue.last.catch(() => {}).then(() => convert(source));
+  queue.last = next;
+  return next;
+};
+
+const images = {
+  '.avif': 'image/avif',
+  '.gif': 'image/gif',
+  '.jpeg': 'image/jpeg',
+  '.jpg': 'image/jpeg',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
+};
+const watched = new Map();
+const modified = (name) => fs.statSync(name, { throwIfNoEntry: false })?.mtimeMs;
+
+const respond = async (request, response, appearance) => {
+  const url = new URL(request.url, 'http://localhost');
+  // Keeps other websites from reading files through a DNS name of their own
+  if (request.headers.host !== `127.0.0.1:${server.address().port}`) return response.writeHead(403).end();
+
+  const asset = { '/_/page.js': 'page.js', '/_/mermaid.js': 'mermaid.min.js' }[url.pathname];
+  if (asset) {
+    response.writeHead(200, { 'content-type': 'text/javascript' });
+    return response.end(fs.readFileSync(path.join(import.meta.dirname, asset)));
+  }
+
+  const name = path.join(root, decodeURIComponent(url.pathname));
+  const real = fs.existsSync(name) ? fs.realpathSync(name) : '';
+  if (!real.startsWith(root + path.sep) && real !== file) return response.writeHead(404).end('Not found');
+  if (images[path.extname(real).toLowerCase()]) {
+    response.writeHead(200, { 'content-type': images[path.extname(real).toLowerCase()] });
+    return response.end(fs.readFileSync(real));
+  }
+  if (!isMarkdown(real) || !fs.statSync(real).isFile()) return response.writeHead(404).end('Only Markdown files and images are shown');
+
+  if (url.searchParams.has('events')) {
+    response.writeHead(200, { 'content-type': 'text/event-stream' });
+    response.write(':ok\n\n');
+    if (!watched.has(real)) watched.set(real, { time: modified(real), clients: new Set() });
+    watched.get(real).clients.add(response);
+    request.on('close', () => watched.get(real).clients.delete(response));
+    return;
+  }
+
+  const content = await render(real);
+  if (url.searchParams.has('content')) return response.end(content);
+  response.writeHead(200, {
+    'content-type': 'text/html; charset=utf-8',
+    // Scripts in the Markdown file don't run
+    'content-security-policy':
+      "default-src 'none'; img-src * data:; font-src data:; style-src 'unsafe-inline'; connect-src 'self'; script-src 'self'",
+  });
+  response.end(`<!doctype html>
+<html data-appearance="${appearance}">
+<meta charset="utf-8">
+<title>${escape(path.basename(real))}</title>
+<style>${fs.readFileSync(themeFile, 'utf8')}</style>
+<body><main>${content}</main><script src="/_/page.js"></script></body>
+</html>`);
+};
+
+// A new Rex split has a placeholder size until the app shows it, about half a
+// second later. Its small cells would look like a screen that isn't Retina.
+const isPlaceholder = (text) =>
+  process.stdout.columns === 80 && process.stdout.rows === 24 && text.includes('\x1b[6;16;8t');
+const askShownTerminal = async () => {
+  const answer = await askTerminal();
+  if (!isPlaceholder(answer)) return answer;
+  await new Promise((resolve) => {
+    process.stdout.once('resize', resolve);
+    setTimeout(resolve, 2000);
+  });
+  return askTerminal();
+};
+
+// Finds the code colors while the terminal answers
+render(file).catch(() => {});
+const answer = await askShownTerminal();
+const [, red, green, blue] = /rgba?:([\da-f]{2})[\da-f]*\/([\da-f]{2})[\da-f]*\/([\da-f]{2})/i.exec(answer) ?? [];
+const brightness = red ? parseInt(red, 16) * 0.299 + parseInt(green, 16) * 0.587 + parseInt(blue, 16) * 0.114 : 255;
+const appearance = options.appearance ?? (brightness < 128 ? 'dark' : 'light');
+// Terminals don't report their scale. Text this tall means a Retina screen.
+const height = isPlaceholder(answer) ? undefined : /\x1b\[6;(\d+);/.exec(answer)?.[1];
+const scale = Number(height ?? 32) >= 24 ? 2 : 1;
+
+const server = http.createServer((request, response) => {
+  respond(request, response, appearance).catch((error) => {
+    if (!response.headersSent) response.writeHead(500);
+    response.end(String(error.message));
+  });
+});
+setInterval(() => {
+  for (const [name, state] of watched) {
+    const time = modified(name);
+    if (!time || time === state.time) continue;
+    state.time = time;
+    for (const client of state.clients) client.write('data: changed\n\n');
+  }
+}, 150);
+process.on('exit', () => fs.rmSync(temp, { recursive: true, force: true }));
+for (const signal of ['SIGHUP', 'SIGTERM', 'SIGINT']) process.on(signal, () => process.exit(1));
+
+server.listen(0, '127.0.0.1', () => {
+  const relative = path.relative(root, file).split(path.sep).map(encodeURIComponent).join('/');
+  const address = `http://127.0.0.1:${server.address().port}/${relative}`;
+  if (options.serve) return console.log(address);
+
+  const app = '/Applications/Ladybird.app/Contents/MacOS/Ladybird';
+  // Its own profile, so it doesn't share one with an open Ladybird window
+  const profile = path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local/state'), 'markdown-preview');
+  fs.mkdirSync(profile, { recursive: true });
+  const ladybird = spawn(
+    fs.existsSync(app) ? app : 'Ladybird',
+    ['--headless=terminal', '--device-pixel-ratio', String(scale), '--profile-path', profile, address],
+    { stdio: 'inherit' },
+  );
+  ladybird.on('error', () => die('Ladybird is not installed'));
+  ladybird.on('exit', (code) => process.exit(code ?? 0));
+  process.on('exit', () => ladybird.kill());
+});

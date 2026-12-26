@@ -30,6 +30,13 @@ in
   tools.development.enable = true;
   # Web Development
   tools.development.web.enable = true;
+  # Draws Markdown in the terminal, also for :MarkdownPreview in Neovim. Each
+  # theme is a CSS file in ./markdown-preview; `theme` picks the one to use.
+  tools.markdown-preview = {
+    enable = true;
+    theme = "intellij";
+    themes.intellij = ./markdown-preview/intellij.css;
+  };
 
   #---------------------------------------------------------------------
   # Packages

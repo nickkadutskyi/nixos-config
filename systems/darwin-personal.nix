@@ -28,6 +28,8 @@
     "claude"
     # Grok Build stays here: llm-agents.nix's grok is still on 1.x.
     "grok-build"
+    # Browser that also draws pages in the terminal, for markdown-preview
+    "ladybird"
     # Database client; it isn't in nixpkgs.
     "tablepro"
   ];

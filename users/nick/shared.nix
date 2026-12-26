@@ -58,8 +58,6 @@ in
     # Fuzzy finder
     pkgs.fzf
     pkgs.jq # Parses JSON
-    # Previews Markdown in the terminal as `leaf`, also for :MarkdownPreview in Neovim
-    pkgs.leaf-markdown-viewer
     pkgs.rom # Shows Nix build progress, e.g. in `make deploy`
     # Manages secrets
     pkgs.sops
@@ -255,15 +253,6 @@ in
     "grep/grep-colors-dark" = {
       text = "mt=01;38;5;16;48;5;137:fn=38;5;250:ln=38;5;243:ms=01;38;5;16;48;5;137:mc=01;38;5;16;48;5;137:sl=0:cx=0:se=0";
     };
-    # leaf reads its theme only when it starts. Zsh sets LEAF_THEME to match the
-    # terminal and Neovim passes --theme; this one follows the desktop.
-    "leaf/config.toml".text = ''
-      theme = "${if config.services.tool-theme.enable then "jb-active" else "jb-light"}"
-      code-line-numbers = false
-      hyper-link-prefix = ""
-    '';
-    "leaf/themes/jb-light.toml".source = ./leaf/jb-light.toml;
-    "leaf/themes/jb-dark.toml".source = ./leaf/jb-dark.toml;
     "ripgrep/.ripgreprc-light".text = builtins.readFile ./ripgrep/ripgreprc-light;
     "ripgrep/.ripgreprc-dark".text = builtins.readFile ./ripgrep/ripgreprc-dark;
     "zsh/zsh-hist-sub-light".text = builtins.readFile ./zsh/zsh-hist-sub-light;

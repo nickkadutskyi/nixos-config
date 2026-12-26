@@ -105,6 +105,13 @@
       inputs.devtools.inputs.nixpkgs.follows = "xilo/nixpkgs";
     };
 
+    # Ladybird's official AppImage for x86_64 Linux; the Macs use Homebrew.
+    # Its CI tests each release in a NixOS VM before it moves to it.
+    ladybird = {
+      url = "github:BenJGadd/ladybird-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Env management
     direnv-instant = {
       url = "github:Mic92/direnv-instant";

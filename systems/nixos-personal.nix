@@ -45,6 +45,9 @@
     pkgs.xclip
     pkgs.tree-sitter
     pkgs.clang
+    # Browser that also draws pages in the terminal, for markdown-preview. The
+    # nixpkgs build is too old for that; this is Ladybird's own AppImage.
+    inputs.ladybird.packages.${pkgs.stdenv.hostPlatform.system}.default
   ]
   # The AI apps the Macs get from Homebrew (darwin-personal.nix). The Amp app
   # has no Linux build.

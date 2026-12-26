@@ -7,6 +7,7 @@ final: prev: {
   aws_ec2_instances = import ./aws_ec2_instances.nix { pkgs = final; };
   devenv-profile = import ./devenv-profile.nix { pkgs = final; };
   list-projects = import ./list-projects.nix { pkgs = final; };
+  markdown-preview = import ./markdown-preview { pkgs = final; };
   personal-setup = import ./personal-setup.nix { pkgs = final; };
   prune-generations = import ./prune-generations.nix { pkgs = final; };
   silo-agent = import ./silo-agent.nix { pkgs = final; };
