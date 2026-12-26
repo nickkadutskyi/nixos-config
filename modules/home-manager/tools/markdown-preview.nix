@@ -35,6 +35,10 @@ in
   config = lib.mkIf cfg.enable {
     home.packages = [ pkgs.markdown-preview ];
     xdg.configFile = {
+      # services.tool-theme links `appearance` to one of these, and open previews
+      # follow it
+      "markdown-preview/appearance-light".text = "light";
+      "markdown-preview/appearance-dark".text = "dark";
       "markdown-preview/config.json".text = builtins.toJSON { inherit (cfg) theme; };
       "markdown-preview/fonts".source = pkgs.runCommand "markdown-preview-fonts" { } ''
         mkdir $out

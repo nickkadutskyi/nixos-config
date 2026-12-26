@@ -34,7 +34,7 @@ in
   # theme is a CSS file in ./markdown-preview; `theme` picks the one to use.
   tools.markdown-preview = {
     enable = true;
-    theme = "ia-writer-quattro";
+    theme = "intellij";
     themes = {
       github = ./markdown-preview/github.css;
       ia-writer-quattro = ./markdown-preview/ia-writer-quattro.css;

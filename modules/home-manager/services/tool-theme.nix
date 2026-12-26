@@ -207,6 +207,13 @@ in
           lightThemePath = "${config.xdg.configHome}/ripgrep/.ripgreprc-light";
           darkThemePath = "${config.xdg.configHome}/ripgrep/.ripgreprc-dark";
         };
+      }
+      // optionalAttrs config.tools.markdown-preview.enable {
+        markdown-preview = {
+          mainConfigPath = "${config.xdg.configHome}/markdown-preview/appearance";
+          lightThemePath = "${config.xdg.configHome}/markdown-preview/appearance-light";
+          darkThemePath = "${config.xdg.configHome}/markdown-preview/appearance-dark";
+        };
       };
       description = "Configuration for tools that should have automatic theme switching.";
       example = literalExpression /* nix */ ''

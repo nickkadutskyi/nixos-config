@@ -22,13 +22,17 @@ const die = (message) => {
 const usage = `Usage: markdown-preview [options] FILE
 
   --theme NAME              use another theme than the configured one
-  --appearance light|dark   default: ask the terminal
+  --appearance light|dark   keep this appearance
+  --start-appearance light|dark
+                            start with this one, then follow the system.
+                            Default: ask the terminal
   --serve                   only print the address, don't open Ladybird`;
 const { values: options, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     theme: { type: 'string' },
     appearance: { type: 'string' },
+    'start-appearance': { type: 'string' },
     serve: { type: 'boolean' },
     help: { type: 'boolean', short: 'h' },
   },
@@ -38,7 +42,9 @@ if (options.help) {
   process.exit(0);
 }
 if (positionals.length !== 1) die(usage);
-if (options.appearance && !['light', 'dark'].includes(options.appearance)) die('--appearance is light or dark');
+for (const name of ['appearance', 'start-appearance']) {
+  if (options[name] && !['light', 'dark'].includes(options[name])) die(`--${name} is light or dark`);
+}
 if (!fs.statSync(positionals[0], { throwIfNoEntry: false })?.isFile()) die(`no such file: ${positionals[0]}`);
 
 const file = fs.realpathSync(positionals[0]);
@@ -177,7 +183,7 @@ const images = {
 const watched = new Map();
 const modified = (name) => fs.statSync(name, { throwIfNoEntry: false })?.mtimeMs;
 
-const respond = async (request, response, appearance) => {
+const respond = async (request, response) => {
   const url = new URL(request.url, 'http://localhost');
   // Keeps other websites from reading files through a DNS name of their own
   if (request.headers.host !== `127.0.0.1:${server.address().port}`) return response.writeHead(403).end();
@@ -223,7 +229,7 @@ const respond = async (request, response, appearance) => {
       "default-src 'none'; img-src * data:; font-src 'self' data:; style-src 'unsafe-inline'; connect-src 'self'; script-src 'self'",
   });
   response.end(`<!doctype html>
-<html data-appearance="${appearance}">
+<html data-appearance="${shown.appearance}">
 <meta charset="utf-8">
 <title>${escape(path.basename(real))}</title>
 <style>${fs.readFileSync(themeFile, 'utf8')}</style>
@@ -250,18 +256,36 @@ render(file).catch(() => {});
 const answer = await askShownTerminal();
 const [, red, green, blue] = /rgba?:([\da-f]{2})[\da-f]*\/([\da-f]{2})[\da-f]*\/([\da-f]{2})/i.exec(answer) ?? [];
 const brightness = red ? parseInt(red, 16) * 0.299 + parseInt(green, 16) * 0.587 + parseInt(blue, 16) * 0.114 : 255;
-const appearance = options.appearance ?? (brightness < 128 ? 'dark' : 'light');
+const shown = {
+  appearance: options.appearance ?? options['start-appearance'] ?? (brightness < 128 ? 'dark' : 'light'),
+};
 // Terminals don't report their scale. Text this tall means a Retina screen.
 const height = isPlaceholder(answer) ? undefined : /\x1b\[6;(\d+);/.exec(answer)?.[1];
 const scale = Number(height ?? 32) >= 24 ? 2 : 1;
 
 const server = http.createServer((request, response) => {
-  respond(request, response, appearance).catch((error) => {
+  respond(request, response).catch((error) => {
     if (!response.headersSent) response.writeHead(500);
     response.end(String(error.message));
   });
 });
+// services.tool-theme in nixos-config keeps this file at the system's light or
+// dark. Only changes count, the preview may have started with another one.
+const systemFile = path.join(config, 'appearance');
+const readSystem = async () => (await fs.promises.readFile(systemFile, 'utf8').catch(() => '')).trim();
+const system = { appearance: await readSystem() };
+const followSystem = async () => {
+  const appearance = await readSystem();
+  if (!['light', 'dark'].includes(appearance) || appearance === system.appearance) return;
+  system.appearance = appearance;
+  shown.appearance = appearance;
+  for (const { clients } of watched.values()) {
+    for (const client of clients) client.write(`event: appearance\ndata: ${appearance}\n\n`);
+  }
+};
+
 setInterval(() => {
+  if (!options.appearance) followSystem();
   for (const [name, state] of watched) {
     const time = modified(name);
     if (!time || time === state.time) continue;
