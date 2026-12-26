@@ -1,0 +1,482 @@
+/*
+ * GitHub's look for Markdown files, in light and dark, for `markdown-preview`.
+ * Adapted from github-markdown-css 5.9.0, which takes it from github.com, with
+ * the Mona Sans font that github.com uses since then.
+ *
+ * intellij.css explains what a theme has to set.
+ */
+
+/*
+https://github.com/sindresorhus/github-markdown-css
+
+The MIT License (MIT)
+
+Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+*/
+
+@font-face {
+  font-family: "Mona Sans";
+  font-weight: 200 900;
+  font-style: normal;
+  src: url("/_/fonts/MonaSans%5Bwdth,wght%5D.ttf");
+}
+
+@font-face {
+  font-family: "Mona Sans";
+  font-weight: 200 900;
+  font-style: italic;
+  src: url("/_/fonts/MonaSans-Italic%5Bwdth,wght%5D.ttf");
+}
+
+:root[data-appearance="light"] {
+  color-scheme: light;
+  --background: #ffffff;
+  --text: #1f2328;
+  --muted: #59636e;
+  --link: #0969da;
+  --border: #d1d9e0;
+  --divider: #d1d9e0b3;
+  --panel: #f6f8fa;
+  --inline: #818b981f;
+  --quote: #d1d9e0;
+  --mark: #fff8c5;
+  --note: #0969da;
+  --tip: #1a7f37;
+  --important: #8250df;
+  --warning: #9a6700;
+  --caution: #d1242f;
+  --code-comment: #59636e;
+  --code-constant: #0550ae;
+  --code-function: #6639ba;
+  --code-tag: #0550ae;
+  --code-keyword: #cf222e;
+  --code-string: #0a3069;
+  --code-type: #953800;
+}
+
+:root[data-appearance="dark"] {
+  color-scheme: dark;
+  --background: #0d1117;
+  --text: #f0f6fc;
+  --muted: #9198a1;
+  --link: #4493f8;
+  --border: #3d444d;
+  --divider: #3d444db3;
+  --panel: #151b23;
+  --inline: #656c7633;
+  --quote: #3d444d;
+  --mark: #372b0f;
+  --note: #4493f8;
+  --tip: #3fb950;
+  --important: #ab7df8;
+  --warning: #d29922;
+  --caution: #f85149;
+  --code-comment: #9198a1;
+  --code-constant: #79c0ff;
+  --code-function: #d2a8ff;
+  --code-tag: #7ee787;
+  --code-keyword: #ff7b72;
+  --code-string: #a5d6ff;
+  --code-type: #ffa657;
+}
+
+body {
+  box-sizing: border-box;
+  max-width: 1012px;
+  margin: 0 auto;
+  padding: 32px;
+  background: var(--background);
+  color: var(--text);
+  font-family: "Mona Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+}
+
+/* ---- Blocks ---- */
+
+p,
+blockquote,
+ul,
+ol,
+dl,
+table,
+pre,
+.diagram {
+  margin: 0 0 16px;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin: 24px 0 16px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+h1,
+h2 {
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--divider);
+}
+
+h1 {
+  font-size: 2em;
+}
+
+h2 {
+  font-size: 1.5em;
+}
+
+h3 {
+  font-size: 1.25em;
+}
+
+h4 {
+  font-size: 1em;
+}
+
+h5 {
+  font-size: 0.875em;
+}
+
+h6 {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+main > :first-child,
+blockquote > :first-child {
+  margin-top: 0;
+}
+
+main > :last-child,
+blockquote > :last-child,
+td > :last-child {
+  margin-bottom: 0;
+}
+
+hr {
+  height: 0.25em;
+  margin: 24px 0;
+  border: 0;
+  background: var(--border);
+}
+
+img {
+  max-width: 100%;
+}
+
+/* ---- Lists ---- */
+
+ul,
+ol {
+  padding-left: 2em;
+}
+
+:is(ul, ol) :is(ul, ol) {
+  margin-bottom: 0;
+}
+
+:is(ul, ol) ol {
+  list-style-type: lower-roman;
+}
+
+:is(ul, ol) :is(ul, ol) ol {
+  list-style-type: lower-alpha;
+}
+
+li > p {
+  margin-top: 16px;
+}
+
+li + li {
+  margin-top: 0.25em;
+}
+
+li:has(> input[type="checkbox"]) {
+  list-style-type: none;
+}
+
+input[type="checkbox"] {
+  appearance: none;
+  box-sizing: border-box;
+  position: relative;
+  width: 13px;
+  height: 13px;
+  margin: 0 0.2em 0.25em -1.4em;
+  border: 1px solid var(--muted);
+  border-radius: 3px;
+  vertical-align: middle;
+}
+
+input[type="checkbox"]:checked {
+  border-color: var(--link);
+  background: var(--link);
+}
+
+input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 0;
+  width: 3px;
+  height: 7px;
+  border: solid var(--background);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+dt {
+  margin-top: 16px;
+  font-style: italic;
+  font-weight: 600;
+}
+
+dd {
+  margin: 0 0 16px;
+  padding: 0 16px;
+}
+
+/* ---- Quotes and alerts ---- */
+
+blockquote {
+  padding: 0 1em;
+  border-left: 0.25em solid var(--quote);
+  color: var(--muted);
+}
+
+blockquote[class^="alert"] {
+  padding: 8px 16px;
+  color: inherit;
+}
+
+.alert-title {
+  color: var(--quote);
+  font-weight: 500;
+}
+
+.alert-note {
+  --quote: var(--note);
+}
+
+.alert-tip {
+  --quote: var(--tip);
+}
+
+.alert-important {
+  --quote: var(--important);
+}
+
+.alert-warning {
+  --quote: var(--warning);
+}
+
+.alert-caution {
+  --quote: var(--caution);
+}
+
+/* ---- Tables ---- */
+
+table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow: auto;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+tr {
+  border-top: 1px solid var(--divider);
+}
+
+tbody tr:nth-child(2n) {
+  background: var(--panel);
+}
+
+th,
+td {
+  padding: 6px 13px;
+  border: 1px solid var(--border);
+}
+
+/* ---- Text ---- */
+
+strong,
+b,
+th {
+  font-weight: 600;
+}
+
+a {
+  color: var(--link);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+mark {
+  background: var(--mark);
+  color: inherit;
+}
+
+sub,
+sup {
+  position: relative;
+  font-size: 75%;
+  line-height: 0;
+  vertical-align: baseline;
+}
+
+sup {
+  top: -0.5em;
+}
+
+sub {
+  bottom: -0.25em;
+}
+
+/* ---- Code, in GitHub's colors ---- */
+
+code,
+pre,
+kbd {
+  font-family: "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  font-variant-ligatures: none;
+}
+
+code {
+  padding: 0.2em 0.4em;
+  border-radius: 6px;
+  background: var(--inline);
+  font-size: 85%;
+  white-space: break-spaces;
+}
+
+pre {
+  padding: 16px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--panel);
+  font-size: 85%;
+  line-height: 1.45;
+}
+
+pre code {
+  padding: 0;
+  background: none;
+  font-size: 100%;
+  white-space: pre;
+}
+
+kbd {
+  padding: 4px;
+  border: 1px solid var(--divider);
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: inset 0 -1px 0 var(--divider);
+  font-size: 11px;
+  line-height: 10px;
+  vertical-align: middle;
+}
+
+/* Neovim finds the parts of the code and sets italics, GitHub has none */
+[data-capture] {
+  font-style: normal !important;
+  font-weight: normal !important;
+}
+
+[data-capture^="comment"] {
+  color: var(--code-comment);
+}
+
+[data-capture^="keyword"] {
+  color: var(--code-keyword);
+}
+
+[data-capture^="string"],
+[data-capture^="character"] {
+  color: var(--code-string);
+}
+
+[data-capture^="function"],
+[data-capture^="constructor"] {
+  color: var(--code-function);
+}
+
+[data-capture^="type"],
+[data-capture^="module"] {
+  color: var(--code-type);
+}
+
+[data-capture^="constant"],
+[data-capture^="number"],
+[data-capture^="boolean"],
+[data-capture^="operator"],
+[data-capture^="attribute"],
+[data-capture^="tag.attribute"],
+[data-capture^="type.builtin"],
+[data-capture^="function.builtin"],
+[data-capture^="variable.member"],
+[data-capture^="property"] {
+  color: var(--code-constant);
+}
+
+[data-capture^="tag."]:not([data-capture^="tag.attribute"], [data-capture^="tag.delimiter"]),
+[data-capture^="property.json"],
+[data-capture^="property.yaml"] {
+  color: var(--code-tag);
+}
+
+/* ---- Footnotes and diagrams ---- */
+
+.footnote-ref a::before {
+  content: "[";
+}
+
+.footnote-ref a::after {
+  content: "]";
+}
+
+.footnotes {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.footnotes ol {
+  padding-left: 16px;
+}
+
+.diagram svg {
+  max-width: 100%;
+}
+
+.diagram-error {
+  color: var(--caution);
+}

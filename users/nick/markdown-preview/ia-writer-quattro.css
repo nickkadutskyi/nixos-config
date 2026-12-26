@@ -1,0 +1,414 @@
+/*
+ * The look of iA Writer's "Manuscript (Quattro)" template on the Mac, in light
+ * and dark, for `markdown-preview`. Written for this repository with the sizes
+ * and colors of the template, it is not a copy of the template's files.
+ *
+ * Headings have the size of the text and links its color, as on a typewriter.
+ * The fonts come from tools.markdown-preview.fonts in ../personal.nix.
+ *
+ * intellij.css explains what a theme has to set.
+ */
+
+@font-face {
+  font-family: "iA Writer Quattro";
+  font-weight: 400 700;
+  font-style: normal;
+  src: url("/_/fonts/iAWriterQuattroV.ttf");
+}
+
+@font-face {
+  font-family: "iA Writer Quattro";
+  font-weight: 400 700;
+  font-style: italic;
+  src: url("/_/fonts/iAWriterQuattroV-Italic.ttf");
+}
+
+@font-face {
+  font-family: "iA Writer Mono";
+  font-weight: 400 700;
+  font-style: normal;
+  src: url("/_/fonts/iAWriterMonoV.ttf");
+}
+
+@font-face {
+  font-family: "iA Writer Mono";
+  font-weight: 400 700;
+  font-style: italic;
+  src: url("/_/fonts/iAWriterMonoV-Italic.ttf");
+}
+
+:root[data-appearance="light"] {
+  color-scheme: light;
+  --background: #fcfcfc;
+  --text: #1a1a1a;
+  --muted: #999999;
+  --link: #1a1a1a;
+  --border: #1a1a1a;
+  --table: #e6e6e6;
+  --panel: #f0f0f0;
+  --quote: #1a1a1a;
+  --mark: #ffff00;
+  --note: #0969da;
+  --tip: #1a7f37;
+  --important: #8250df;
+  --warning: #9a6700;
+  --caution: #d1242f;
+}
+
+:root[data-appearance="dark"] {
+  color-scheme: dark;
+  --background: #101010;
+  --text: #cccccc;
+  --muted: #808080;
+  --link: #cccccc;
+  --border: #cccccc;
+  --table: #666666;
+  --panel: #1e1e1e;
+  --quote: #cccccc;
+  --mark: #5c5700;
+  --note: #4493f8;
+  --tip: #3fb950;
+  --important: #ab7df8;
+  --warning: #d29922;
+  --caution: #f85149;
+}
+
+/* The space between blocks, 29px for 16px text */
+:root {
+  --space: 1.8125em;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  max-width: 38em;
+  box-sizing: content-box;
+  margin: 0 auto;
+  padding: 48px 24px;
+  background: var(--background);
+  color: var(--text);
+  font-family: "iA Writer Quattro", "Helvetica Neue", Arial, sans-serif;
+  font-size: 18px;
+  line-height: 1.6;
+  /* The font in the app has narrower spaces than the open source one */
+  word-spacing: -0.13em;
+  overflow-wrap: break-word;
+}
+
+@media (min-width: 480px) {
+  body {
+    padding: 48px;
+  }
+}
+
+@media (min-width: 640px) {
+  body {
+    padding: 48px 72px;
+  }
+}
+
+/* ---- Blocks ---- */
+
+p,
+ul,
+ol,
+dl,
+blockquote,
+pre,
+table,
+.diagram {
+  margin: var(--space) 0 0;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin: var(--space) 0 0;
+  font-size: inherit;
+  font-weight: 700;
+  line-height: inherit;
+}
+
+h1,
+h2 {
+  margin-bottom: var(--space);
+}
+
+:is(h1, h2) + :is(h1, h2) {
+  margin-top: -0.9375em;
+}
+
+:is(h1, h2, h3, h4, h5, h6) + :is(h3, h4, h5, h6),
+:is(h3, h4, h5) + :is(p, ul, ol, dl, blockquote, pre, table, .diagram),
+h6 + :is(ul, ol, dl, blockquote, pre, table, .diagram) {
+  margin-top: 0;
+}
+
+/* The smallest heading starts the line of its paragraph */
+h6:has(+ p) {
+  float: left;
+  margin-right: 0.5em;
+}
+
+main > :first-child,
+blockquote > :first-child,
+li > :is(p, pre),
+:is(li, dd) > :is(ul, ol, dl) {
+  margin-top: 0;
+}
+
+hr {
+  clear: both;
+  height: 0;
+  margin: var(--space) 0 1.75em;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+img {
+  max-width: 100%;
+  vertical-align: top;
+}
+
+/* ---- Lists ---- */
+
+ul,
+ol {
+  padding-left: 2.4286em;
+}
+
+@media (min-width: 760px) {
+  ul,
+  ol {
+    padding-left: 2.5em;
+  }
+}
+
+ul {
+  list-style: none;
+}
+
+ul > li::before {
+  content: "–";
+  float: left;
+  margin-left: -1.25em;
+}
+
+ul > li:has(> input[type="checkbox"])::before {
+  content: none;
+}
+
+input[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  float: left;
+  width: 0.9em;
+  height: 0.9em;
+  margin: 0.35em 0 0 -1.35em;
+  font-size: inherit;
+  border: 1px solid var(--text);
+  border-radius: 3px;
+}
+
+input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 0.27em;
+  top: 0.08em;
+  width: 0.22em;
+  height: 0.45em;
+  border: solid var(--text);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+dt {
+  font-weight: 700;
+}
+
+dd {
+  margin-left: 2.2222rem;
+}
+
+/* ---- Quotes and alerts ---- */
+
+blockquote {
+  position: relative;
+  padding: 0 1em;
+}
+
+blockquote::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0.175em;
+  border-radius: 0.0875em;
+  background: var(--quote);
+}
+
+.alert-title {
+  color: var(--quote);
+  font-weight: 700;
+}
+
+.alert-title + * {
+  margin-top: 0.5em;
+}
+
+.alert-note {
+  --quote: var(--note);
+}
+
+.alert-tip {
+  --quote: var(--tip);
+}
+
+.alert-important {
+  --quote: var(--important);
+}
+
+.alert-warning {
+  --quote: var(--warning);
+}
+
+.alert-caution {
+  --quote: var(--caution);
+}
+
+/* ---- Tables ---- */
+
+table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  border-top: 1px solid var(--table);
+  border-bottom: 1px solid var(--table);
+  font-size: 0.875em;
+  line-height: 1.7143;
+  font-variant-numeric: tabular-nums;
+}
+
+tbody {
+  border-top: 1px solid var(--table);
+}
+
+th,
+td {
+  padding: 0.5em;
+  text-align: left;
+  vertical-align: top;
+}
+
+th[align="center"],
+td[align="center"] {
+  text-align: center;
+}
+
+th[align="right"],
+td[align="right"] {
+  text-align: right;
+}
+
+/* ---- Text ---- */
+
+strong,
+b,
+th {
+  font-weight: 700;
+}
+
+a {
+  color: var(--link);
+}
+
+mark {
+  background: var(--mark);
+  color: inherit;
+}
+
+sub,
+sup {
+  position: relative;
+  font-size: 75%;
+  line-height: 0;
+  vertical-align: baseline;
+}
+
+sup {
+  top: -0.5em;
+}
+
+sub {
+  bottom: -0.25em;
+}
+
+/* ---- Code, in the colors of Neovim ---- */
+
+pre,
+code,
+kbd {
+  border-radius: 2px;
+  background: var(--panel);
+  font-family: "iA Writer Mono", monospace;
+  font-size: 0.94em;
+  word-spacing: 0;
+  white-space: pre-wrap;
+}
+
+code,
+kbd {
+  padding: 0.0833em 0.1667em 0.1667em;
+}
+
+:is(h1, h2, h3, h4, h5, h6) > code,
+kbd {
+  line-height: normal;
+}
+
+pre {
+  padding: 1rem;
+  overflow: hidden;
+}
+
+pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+
+:root[data-appearance="light"] [data-capture] {
+  color: var(--light);
+}
+
+:root[data-appearance="dark"] [data-capture] {
+  color: var(--dark);
+}
+
+/* ---- Footnotes and diagrams ---- */
+
+.footnotes {
+  margin-top: 45px;
+  padding-top: 1.5em;
+  border-top: 1px solid var(--border);
+  font-size: 0.8889em;
+  line-height: 1.6875;
+}
+
+.footnotes ol {
+  margin-top: 0;
+}
+
+.diagram svg {
+  max-width: 100%;
+}
+
+.diagram-error {
+  color: var(--caution);
+}

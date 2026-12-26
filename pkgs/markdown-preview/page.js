@@ -24,7 +24,7 @@ const loadMermaid = () =>
           primaryBorderColor: color('link'),
           secondaryColor: color('panel'),
           tertiaryColor: color('background'),
-          lineColor: color('border'),
+          lineColor: color('muted'),
           textColor: color('text'),
           edgeLabelBackground: color('background'),
           noteBkgColor: color('mark'),
@@ -40,8 +40,10 @@ const loadMermaid = () =>
   });
 
 const drawDiagrams = async (main) => {
-  const blocks = [...main.querySelectorAll('pre.mermaid')];
+  const blocks = [...main.querySelectorAll('pre.diagram')];
   if (!blocks.length) return;
+  // The boxes are sized to fit their text, in the theme's font
+  await document.fonts.ready;
   await loadMermaid();
   for (const block of blocks) {
     const source = block.textContent;
@@ -50,7 +52,7 @@ const drawDiagrams = async (main) => {
       if (drawn.error) {
         // Keep the source and say what is wrong with it
         const message = document.createElement('p');
-        message.className = 'mermaid-error';
+        message.className = 'diagram-error';
         message.textContent = `Mermaid: ${drawn.error.message}`;
         block.after(message);
         continue;
@@ -58,7 +60,7 @@ const drawDiagrams = async (main) => {
       diagrams.set(source, drawn.svg);
     }
     const figure = document.createElement('div');
-    figure.className = 'mermaid';
+    figure.className = 'diagram';
     figure.innerHTML = diagrams.get(source);
     block.replaceWith(figure);
   }

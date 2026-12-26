@@ -18,6 +18,14 @@ in
         `markdown-preview --theme NAME` can try one without a switch.
       '';
     };
+    fonts = lib.mkOption {
+      type = lib.types.listOf lib.types.package;
+      default = [ ];
+      description = ''
+        Packages with fonts for the themes. A theme loads a font file from
+        /_/fonts/NAME, so the fonts don't have to be installed.
+      '';
+    };
     theme = lib.mkOption {
       type = lib.types.enum (lib.attrNames cfg.themes);
       description = "Name of the theme from `themes` to use.";
@@ -28,6 +36,12 @@ in
     home.packages = [ pkgs.markdown-preview ];
     xdg.configFile = {
       "markdown-preview/config.json".text = builtins.toJSON { inherit (cfg) theme; };
+      "markdown-preview/fonts".source = pkgs.runCommand "markdown-preview-fonts" { } ''
+        mkdir $out
+        for package in ${lib.escapeShellArgs cfg.fonts}; do
+          find -L $package/share/fonts -type f -exec ln -sf -t $out {} +
+        done
+      '';
     }
     // lib.mapAttrs' (name: file: lib.nameValuePair "markdown-preview/themes/${name}.css" { source = file; }) cfg.themes;
   };

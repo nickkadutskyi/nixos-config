@@ -2,7 +2,8 @@
 // Ladybird's terminal mode. The page updates when the file is saved.
 //
 // Looks come from a theme: a CSS file in ~/.config/markdown-preview/themes,
-// picked by "theme" in ../config.json. Nix writes both, see
+// picked by "theme" in ../config.json. Themes can load the font files in
+// ../fonts from /_/fonts/NAME. Nix writes all of them, see
 // modules/home-manager/tools/markdown-preview.nix.
 import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -131,7 +132,8 @@ const convert = async (source) => {
   const slugs = new Map();
   const html = stdout
     .replace(/<pre><code class="language-([^"]+)">([\s\S]*?)<\/code><\/pre>/g, (_, lang, code) => {
-      if (lang.toLowerCase() === 'mermaid') return `<pre class="mermaid">${code}</pre>`;
+      // Not class "mermaid", Mermaid would draw those itself, without our colors
+      if (lang.toLowerCase() === 'mermaid') return `<pre class="diagram">${code}</pre>`;
       return `<pre><code>\0${blocks.push({ lang: lang.toLowerCase(), code: unescape(code) }) - 1}\0</code></pre>`;
     })
     .replace(
@@ -186,7 +188,15 @@ const respond = async (request, response, appearance) => {
     return response.end(fs.readFileSync(path.join(import.meta.dirname, asset)));
   }
 
-  const name = path.join(root, decodeURIComponent(url.pathname));
+  const pathname = decodeURIComponent(url.pathname);
+  if (pathname.startsWith('/_/fonts/')) {
+    const font = path.join(config, 'fonts', path.basename(pathname));
+    if (!fs.statSync(font, { throwIfNoEntry: false })?.isFile()) return response.writeHead(404).end('Not found');
+    response.writeHead(200, { 'content-type': 'font/sfnt' });
+    return response.end(fs.readFileSync(font));
+  }
+
+  const name = path.join(root, pathname);
   const real = fs.existsSync(name) ? fs.realpathSync(name) : '';
   if (!real.startsWith(root + path.sep) && real !== file) return response.writeHead(404).end('Not found');
   if (images[path.extname(real).toLowerCase()]) {
@@ -210,7 +220,7 @@ const respond = async (request, response, appearance) => {
     'content-type': 'text/html; charset=utf-8',
     // Scripts in the Markdown file don't run
     'content-security-policy':
-      "default-src 'none'; img-src * data:; font-src data:; style-src 'unsafe-inline'; connect-src 'self'; script-src 'self'",
+      "default-src 'none'; img-src * data:; font-src 'self' data:; style-src 'unsafe-inline'; connect-src 'self'; script-src 'self'",
   });
   response.end(`<!doctype html>
 <html data-appearance="${appearance}">

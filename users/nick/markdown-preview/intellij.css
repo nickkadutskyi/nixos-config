@@ -4,13 +4,30 @@
  * and name it in tools.markdown-preview.themes.
  *
  * The page sets data-appearance to light or dark. Mermaid diagrams take their
- * colors from the variables below, so every theme has to set them. Code comes
+ * colors from the variables below, so every theme has to set them. Font files
+ * come from tools.markdown-preview.fonts, as /_/fonts/NAME. Code comes
  * colored with Neovim's colorscheme in --light and --dark; a theme can style
  * [data-capture^="keyword"] and the like instead.
  *
  * Colors are from PreviewStyleScheme.kt in intellij-community, with translucent
  * ones blended over the background.
  */
+
+/* TX-02 where it is installed. Not in the font-family below, because Ladybird on
+   Linux replaces a missing font there with a similar one, here an italic. */
+@font-face {
+  font-family: "Code";
+  font-weight: 100 800;
+  font-style: normal;
+  src: local("TX-02 Regular"), local("TX-02"), url("/_/fonts/JetBrainsMono%5Bwght%5D.ttf");
+}
+
+@font-face {
+  font-family: "Code";
+  font-weight: 100 800;
+  font-style: italic;
+  src: local("TX-02 Oblique"), url("/_/fonts/JetBrainsMono-Italic%5Bwght%5D.ttf");
+}
 
 :root[data-appearance="light"] {
   color-scheme: light;
@@ -83,7 +100,8 @@ THE SOFTWARE.
 body {
   -webkit-text-size-adjust: 100%;
   -ms-text-size-adjust: 100%;
-  font-family: Helvetica, Arial, freesans, sans-serif;
+  /* On Linux, TeX Gyre Heros stands in for Helvetica */
+  font-family: Helvetica, "TeX Gyre Heros", Arial, freesans, sans-serif;
   font-size: 14px;
   line-height: 1.6;
   word-wrap: break-word;
@@ -508,7 +526,7 @@ input[type="checkbox"]:checked::after {
 code,
 pre,
 kbd {
-  font-family: "TX-02", "JetBrains Mono", "JetBrainsMono Nerd Font", monospace;
+  font-family: "Code", monospace;
 }
 
 :root[data-appearance="light"] [data-capture] {
@@ -527,14 +545,14 @@ li > input[type="checkbox"] {
   margin: 0 0.35em 0.25em -0.6em;
 }
 
-.mermaid {
+.diagram {
   margin: 16px 0;
 }
 
-.mermaid svg {
+.diagram svg {
   max-width: 100%;
 }
 
-.mermaid-error {
+.diagram-error {
   color: var(--caution);
 }
