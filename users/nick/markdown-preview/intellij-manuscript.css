@@ -1,0 +1,35 @@
+/*
+ * What intellij-manuscript changes in the layout of ia-writer-quattro.css.
+ * ../personal.nix adds this to the end of that theme.
+ */
+
+/*
+ * Columns are as wide as their content needs, like in IntelliJ, instead of all
+ * the same. A table that does not fit scrolls, so words are never cut.
+ */
+table {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow: auto;
+  table-layout: auto;
+  border: 0;
+}
+
+/* The lines are only as long as the columns, not as the block around them */
+thead {
+  border-top: 1px solid var(--table);
+}
+
+tbody {
+  border-bottom: 1px solid var(--table);
+}
+
+/* A table that needs more room than the text also gets the margins of the page */
+main > table {
+  position: relative;
+  left: 50%;
+  min-width: 100%;
+  max-width: calc(100vw - 48px);
+  transform: translateX(-50%);
+}

@@ -46,6 +46,7 @@ in
       intellij-manuscript = pkgs.concatText "intellij-manuscript.css" [
         ./markdown-preview/ia-writer-quattro.css
         ./markdown-preview/intellij-colors.css
+        ./markdown-preview/intellij-manuscript.css
       ];
     };
     fonts = [
