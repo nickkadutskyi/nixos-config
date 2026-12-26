@@ -9,6 +9,21 @@ body {
 }
 
 /*
+ * Headings stand out a bit more. They keep the line height and the space of the
+ * text, because a level six heading is on the same line as its paragraph.
+ */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  --space: 29px;
+  font-size: 17px;
+  line-height: 25.6px;
+}
+
+/*
  * Columns are as wide as their content needs, like in IntelliJ, instead of all
  * the same. A table that does not fit scrolls, so words are never cut.
  */
