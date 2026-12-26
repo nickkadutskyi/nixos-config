@@ -76,8 +76,7 @@
   # in the initrd, the file says the network is off, and as NetworkManager
   # never updates it, timesyncd would wait forever instead of syncing. Without
   # the file it assumes the network is up and keeps trying. "+" runs as root.
-  systemd.services.systemd-timesyncd.serviceConfig.ExecStartPre =
-    "+${pkgs.coreutils}/bin/rm -f /run/systemd/netif/state";
+  systemd.services.systemd-timesyncd.serviceConfig.ExecStartPre = "+${pkgs.coreutils}/bin/rm -f /run/systemd/netif/state";
   # Sleep like macOS: on the charger, stay awake with the lid closed or when
   # idle, so SSH and Rex keep working; on battery, suspend on lid close and
   # after idle. logind rechecks a closed lid when the charger is unplugged.
