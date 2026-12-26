@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import readline from 'node:readline';
 import tty from 'node:tty';
 import { parseArgs, promisify } from 'node:util';
 
@@ -287,8 +288,19 @@ const server = http.createServer((request, response) => {
     response.end(String(error.message));
   });
 });
-// services.tool-theme in nixos-config keeps this file at the system's light or
-// dark. Only changes count, the preview may have started with another one.
+const show = (appearance) => {
+  if (options.appearance || appearance === shown.appearance) return;
+  shown.appearance = appearance;
+  for (const { clients } of watched.values()) {
+    for (const client of clients) client.write(`event: appearance\ndata: ${appearance}\n\n`);
+  }
+};
+
+// Most terminals tell when they change between light and dark, see relay.c.
+// For the others, services.tool-theme in nixos-config keeps this file at the
+// system's light or dark. Only changes count, the preview may have started with
+// another one.
+const terminal = { reports: false };
 const systemFile = path.join(config, 'appearance');
 const readSystem = async () => (await fs.promises.readFile(systemFile, 'utf8').catch(() => '')).trim();
 const system = { appearance: await readSystem() };
@@ -296,14 +308,11 @@ const followSystem = async () => {
   const appearance = await readSystem();
   if (!['light', 'dark'].includes(appearance) || appearance === system.appearance) return;
   system.appearance = appearance;
-  shown.appearance = appearance;
-  for (const { clients } of watched.values()) {
-    for (const client of clients) client.write(`event: appearance\ndata: ${appearance}\n\n`);
-  }
+  show(appearance);
 };
 
 setInterval(() => {
-  if (!options.appearance) followSystem();
+  if (!options.appearance && !terminal.reports) followSystem();
   for (const [name, state] of watched) {
     const time = modified(name);
     if (!time || time === state.time) continue;
@@ -324,11 +333,25 @@ server.listen(0, '127.0.0.1', () => {
   const profile = path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local/state'), 'markdown-preview');
   fs.mkdirSync(profile, { recursive: true });
   const ladybird = spawn(
-    fs.existsSync(app) ? app : 'Ladybird',
-    ['--headless=terminal', '--device-pixel-ratio', String(scale), '--profile-path', profile, address],
-    { stdio: 'inherit' },
+    path.join(import.meta.dirname, 'relay'),
+    [
+      fs.existsSync(app) ? app : 'Ladybird',
+      '--headless=terminal',
+      '--device-pixel-ratio',
+      String(scale),
+      '--profile-path',
+      profile,
+      address,
+    ],
+    { stdio: ['inherit', 'inherit', 'inherit', 'pipe'] },
   );
-  ladybird.on('error', () => die('Ladybird is not installed'));
-  ladybird.on('exit', (code) => process.exit(code ?? 0));
+  readline.createInterface({ input: ladybird.stdio[3] }).on('line', (line) => {
+    terminal.reports = true;
+    if (line !== 'supported') show(line);
+  });
+  ladybird.on('exit', (code) => {
+    if (code === 127) die('Ladybird is not installed');
+    process.exit(code ?? 0);
+  });
   process.on('exit', () => ladybird.kill());
 });
