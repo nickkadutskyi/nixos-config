@@ -81,11 +81,11 @@ in
     pkgs.nerd-fonts.jetbrains-mono
 
     # ----------------------------------------------------------------
-    # Coding agents (Codex is under programs.codex below; the apps, Amp
-    # and Grok Build come from Homebrew in systems/darwin-personal.nix)
+    # Coding agents (Claude Code and Codex are under "Coding agents" below;
+    # the apps, Amp and Grok Build come from Homebrew in
+    # systems/darwin-personal.nix)
     # ----------------------------------------------------------------
     llmAgents.antigravity-cli
-    llmAgents.claude-code
     llmAgents.hunk # configured in tools.development
     llmAgents.opencode
 
@@ -156,8 +156,33 @@ in
   };
 
   #---------------------------------------------------------------------
-  # Codex
+  # Coding agents
   #---------------------------------------------------------------------
+  # Claude Code and Rex also write to ~/.claude/settings.json, so the hooks are
+  # merged into it on each switch instead of replacing the file.
+  programs.claude-code = {
+    enable = true;
+    package = llmAgents.claude-code;
+    mutableSettings = true;
+    settings.hooks =
+      let
+        run = action: [
+          {
+            hooks = [
+              {
+                type = "command";
+                command = "${lib.getExe pkgs.claude-worktree} ${action}";
+              }
+            ];
+          }
+        ];
+      in
+      {
+        WorktreeCreate = run "create";
+        WorktreeRemove = run "remove";
+      };
+  };
+
   # The app keeps writing to ~/.codex/config.toml (project trust, plugins, MCP
   # servers), so these keys are merged into it on each switch instead of
   # replacing the file.

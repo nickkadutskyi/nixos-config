@@ -381,6 +381,8 @@ in
               /.nova
               /.vscode
               /.zed
+              # Claude Code's worktrees and jj workspaces
+              .claude/worktrees/
             ''
         );
       };
