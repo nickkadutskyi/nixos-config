@@ -34,11 +34,19 @@ in
   # theme is a CSS file in ./markdown-preview; `theme` picks the one to use.
   tools.markdown-preview = {
     enable = true;
-    theme = "intellij";
+    theme = "intellij-manuscript";
     themes = {
       github = ./markdown-preview/github.css;
       ia-writer-quattro = ./markdown-preview/ia-writer-quattro.css;
-      intellij = ./markdown-preview/intellij.css;
+      intellij = pkgs.concatText "intellij.css" [
+        ./markdown-preview/intellij.css
+        ./markdown-preview/intellij-colors.css
+      ];
+      # The layout and text of iA Writer with the colors and code of IntelliJ
+      intellij-manuscript = pkgs.concatText "intellij-manuscript.css" [
+        ./markdown-preview/ia-writer-quattro.css
+        ./markdown-preview/intellij-colors.css
+      ];
     };
     fonts = [
       pkgs.ia-writer-mono

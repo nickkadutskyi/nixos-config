@@ -155,6 +155,11 @@ h6:has(+ p) {
   margin-right: 0.5em;
 }
 
+:is(h1, h2, h3, h4, h5) + h6 + p,
+main > h6:first-child + p {
+  margin-top: 0;
+}
+
 main > :first-child,
 blockquote > :first-child,
 li > :is(p, pre),

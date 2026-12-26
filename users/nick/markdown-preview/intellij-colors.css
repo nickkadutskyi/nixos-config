@@ -1,0 +1,86 @@
+/*
+ * The colors of IntelliJ's Markdown preview in Islands Light and Islands Dark,
+ * and TX-02 for code. ../personal.nix adds this to the end of the themes that use
+ * them. The code itself has the colors of Neovim, where jb.nvim recreates the
+ * ones of IntelliJ.
+ *
+ * Colors are from PreviewStyleScheme.kt in intellij-community, with translucent
+ * ones blended over the background.
+ */
+
+/* TX-02 in the weights the terminal uses, or JetBrains Mono without it */
+@font-face {
+  font-family: "Code";
+  font-weight: 100 500;
+  font-style: normal;
+  src: url("/_/installed/TX-02-Retina"), url("/_/fonts/JetBrainsMono%5Bwght%5D.ttf");
+}
+
+@font-face {
+  font-family: "Code";
+  font-weight: 100 500;
+  font-style: italic;
+  src: url("/_/installed/TX-02-RetinaOblique"), url("/_/fonts/JetBrainsMono-Italic%5Bwght%5D.ttf");
+}
+
+@font-face {
+  font-family: "Code";
+  font-weight: 600 900;
+  font-style: normal;
+  src: url("/_/installed/TX-02-Bold"), url("/_/fonts/JetBrainsMono%5Bwght%5D.ttf");
+}
+
+@font-face {
+  font-family: "Code";
+  font-weight: 600 900;
+  font-style: italic;
+  src: url("/_/installed/TX-02-BoldOblique"), url("/_/fonts/JetBrainsMono-Italic%5Bwght%5D.ttf");
+}
+
+:root[data-appearance="light"] {
+  color-scheme: light;
+  --background: #ffffff;
+  --text: #080808;
+  --muted: #73767c;
+  --link: #2f5eb9;
+  --border: #919194;
+  --panel: #f4f7f9;
+  --quote: #a5badf;
+  --mark: #fff3a6;
+  --note: #063fdb;
+  --tip: #067d17;
+  --important: #b309b3;
+  --warning: #b28c00;
+  --caution: #ce0505;
+}
+
+:root[data-appearance="dark"] {
+  color-scheme: dark;
+  --background: #191a1c;
+  --text: #bcbec4;
+  --muted: #73767c;
+  --link: #71a1fe;
+  --border: #636773;
+  --panel: #2b2d30;
+  --quote: #475c82;
+  --mark: #5a4a14;
+  --note: #3993d4;
+  --tip: #5c962c;
+  --important: #a771bf;
+  --warning: #a68a0d;
+  --caution: #f0524f;
+}
+
+code,
+pre,
+kbd {
+  font-family: "Code", monospace;
+  /* Like the editor in IntelliJ: no ligatures, and the ss01 letter shapes */
+  font-variant-ligatures: none;
+  font-feature-settings: "ss01";
+}
+
+/* Only ia-writer-quattro.css has a separate color for the lines of tables */
+:root[data-appearance] {
+  --table: var(--border);
+}
