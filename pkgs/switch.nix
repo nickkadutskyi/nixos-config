@@ -25,6 +25,10 @@
 #    When the build is the system already running, it asks first (unless
 #    --yes), and without a terminal it skips activating.
 #
+# The pane is titled "Switching <host>", and every step is reported to the
+# terminal with the Program Status Protocol, the build with a percentage:
+# https://www.superlogical.com/rex/docs/build/program-status
+#
 # Both checkouts are looked up in ~/Developer, then in ~/.config, where the
 # NixOS machines keep them.
 # git and jj always run as the calling user, so they never write root-owned
@@ -40,11 +44,72 @@ let
       "Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
     else
       ".1password/agent.sock";
+
+  # Turns Nix's internal-JSON log into status reports with a percentage, such
+  # as "<host>: building 3/12, foo-1.2". Prints one whenever its text changes.
+  # The numbers are Nix's: activity types 103 (all copies), 104 (all builds),
+  # 105 (one build) and 108 (one substitution), and result type 105 (progress
+  # as [done, expected, running, failed]). Nix finds work as it goes, so the
+  # total can still grow and the percentage can drop.
+  buildProgress =
+    pkgs.writeText "switch-build-progress.jq"
+      # jq
+      ''
+        def name: sub("^/nix/store/[a-z0-9]+-"; "") | sub("\\.drv$"; "");
+        def total($type): [.counts[] | select(.type == $type)]
+          | {done: (map(.done) | add // 0), expected: (map(.expected) | add // 0)};
+        def phase($verb; $count; $activity):
+          "\($verb) \($count.done)/\($count.expected)"
+          + ([.running[] | select(.type == $activity)] | last | if . then ", \(.name)" else "" end);
+        def report:
+          total(104) as $builds | total(103) as $copies
+          | ($builds.expected + $copies.expected) as $expected
+          | if $expected == 0 then null else
+              ([99, (($builds.done + $copies.done) * 100 / $expected | floor)] | min) as $percent
+              | (if any(.running[]; .type == 105) or ($builds.expected > 0 and $copies.done >= $copies.expected)
+                 then phase("building"; $builds; 105)
+                 else phase("downloading"; $copies; 108) end) as $message
+              | "\u001b]7501;state=working:app=switch:msg=\("\($host): \($message)" | @base64):progress=\($percent)\u001b\\"
+            end;
+
+        foreach (inputs | select(startswith("@nix ")) | .[5:] | fromjson?) as $e (
+          {all: {}, counts: {}, running: [], report: null, changed: false};
+          .report as $last
+          | if $e.action == "start" and ($e.type == 103 or $e.type == 104) then
+              .all["\($e.id)"] = $e.type
+            elif $e.action == "start" and ($e.type == 105 or $e.type == 108) then
+              .running += [{id: $e.id, type: $e.type, name: ($e.fields[0] | name)}]
+            elif $e.action == "stop" then
+              .running |= map(select(.id != $e.id))
+            elif $e.action == "result" and $e.type == 105 and .all["\($e.id)"] then
+              .counts["\($e.id)"] = {type: .all["\($e.id)"], done: $e.fields[0], expected: $e.fields[1]}
+            else . end
+          | .report = report
+          | .changed = (.report != $last);
+          if .changed then .report // empty else empty end
+        )
+      '';
 in
 pkgs.writeShellScriptBin "switch"
   # bash
   ''
     set -euo pipefail
+
+    HOST=${
+      if pkgs.stdenv.hostPlatform.isDarwin then "$(/usr/sbin/scutil --get LocalHostName)" else "$(</proc/sys/kernel/hostname)"
+    }
+
+    # Titles and status reports go to stderr as it is here (fd 3), so they still
+    # reach the terminal from inside a pipeline.
+    exec 3>&2
+
+    # Names the pane after the machine that switches, which over ssh isn't the
+    # one in front of you. The shell sets its own title again at the next prompt.
+    set_title() {
+      if [ -t 3 ]; then
+        printf '\033]0;%s\007' "$1" >&3 || :
+      fi
+    }
 
     # Rex Program Status Protocol (OSC 7501). The terminal routes each
     # report to the right pane, including over ssh -t.
@@ -54,29 +119,54 @@ pkgs.writeShellScriptBin "switch"
       printf '\033]7501;state=%s:app=switch:msg=%s%s\033\\' "$1" "$msg" "''${3:+:kind=$3}"
     }
 
+    # report <state> <message> [kind]
     report() {
-      if [ -t 2 ]; then
-        status_sequence "$@" >&2 || :
+      if [ -t 3 ]; then
+        status_sequence "$@" >&3 || :
+      fi
+    }
+
+    # step <what it's doing> [hint]: reports the step, and names it if it fails.
+    STEP=starting
+    step() {
+      STEP=$1
+      report working "$HOST: $1''${2:+ ($2)}"
+    }
+
+    # Ends the build's progress reports, so that a late one can't replace the
+    # report that follows.
+    PROGRESS_PID=""
+    stop_progress() {
+      exec 4>&-
+      if [ -n "$PROGRESS_PID" ]; then
+        wait "$PROGRESS_PID" 2>/dev/null || :
+        PROGRESS_PID=""
       fi
     }
 
     LINK_DIR=""
-    RESULT="Switch finished"
+    RESULT="$HOST: switch finished"
     finish() {
       local code=$?
+      if [ -n "$PROGRESS_PID" ]; then
+        kill "$PROGRESS_PID" 2>/dev/null || :
+        stop_progress
+      fi
       if [ -n "$LINK_DIR" ]; then
         rm -rf "$LINK_DIR" || :
       fi
       case "$code" in
         0) report done "$RESULT" ;;
-        130|143) report idle "Switch cancelled" ;;
-        *) report error "Switch failed (exit $code)" ;;
+        129|130|143) report idle "$HOST: switch cancelled while $STEP" ;;
+        *) report error "$HOST: failed while $STEP (exit $code)" ;;
       esac
     }
     trap finish EXIT
+    trap 'exit 129' HUP
     trap 'exit 130' INT
     trap 'exit 143' TERM
-    report working "Starting switch"
+    set_title "Switching $HOST"
+    step starting
 
     DRY_RUN=0
     YES=0
@@ -164,7 +254,7 @@ pkgs.writeShellScriptBin "switch"
       name=$(basename "$dir")
 
       [ -d "$dir/.jj" ] || [ -d "$dir/.git" ] || return 0
-      report working "Fetching $name (check for SSH approval)"
+      step "fetching $name" "check for SSH approval"
       say "$name: fetching (approve in 1Password if it asks)..."
 
       if [ -d "$dir/.jj" ]; then
@@ -274,9 +364,6 @@ pkgs.writeShellScriptBin "switch"
     #    the same steps `darwin-rebuild switch` and `nixos-rebuild switch` take,
     #    but only with code from the lock. (`nix run nix-darwin` would fetch
     #    darwin-rebuild from nix-darwin's master branch and run it as root.)
-    HOST=${
-      if pkgs.stdenv.hostPlatform.isDarwin then "$(/usr/sbin/scutil --get LocalHostName)" else "$(</proc/sys/kernel/hostname)"
-    }
     TARGET="path:$NIXOS_CONFIG_PRIVATE#${
       if pkgs.stdenv.hostPlatform.isDarwin then
         "darwinConfigurations.$HOST.system"
@@ -292,17 +379,17 @@ pkgs.writeShellScriptBin "switch"
     as_root() {
       if [ "$IS_ROOT" -eq 1 ]; then
         "$@"
-      elif [ -t 2 ]; then
+      elif [ -t 3 ]; then
         # Let sudo emit blocked only if it actually prompts. Never retry
         # an activation command to discover whether it needed a password.
-        sudo -H -p "$(status_sequence blocked 'Enter your sudo password' auth)[sudo] password for %p: " "$@"
+        sudo -H -p "$(status_sequence blocked "$HOST: enter your sudo password" auth)[sudo] password for %p: " "$@"
       else
         sudo -H "$@"
       fi
     }
 
     if [ "$DRY_RUN" -eq 1 ]; then
-      RESULT="Dry run finished for $HOST"
+      RESULT="$HOST: dry run finished"
       say "would build $TARGET ''${OVERRIDE[*]}, show the diff and activate it"
       exit 0
     fi
@@ -312,29 +399,48 @@ pkgs.writeShellScriptBin "switch"
     # waits for a password.
     LINK_DIR=$(as_user mktemp -d)
 
-    report working "Building $HOST"
-    say "building $TARGET..."
     # rom draws the build from Nix's internal-JSON log. Determinate Nix adds
     # tracing records (types 10113 and 10114) that rom ignores with a warning,
     # so they're dropped first. The out-link gives the built path, since the
-    # pipe takes Nix's output.
-    as_user "$NIX" build --log-format internal-json --out-link "$LINK_DIR/system" "$TARGET" "''${OVERRIDE[@]}" 2>&1 |
-      ${pkgs.gnugrep}/bin/grep --line-buffered -v '"type":1011[34][,}]' |
-      ${pkgs.rom}/bin/rom
+    # pipe takes Nix's output. tee hands a copy of the log (fd 4) to the
+    # progress reports, and -p keeps the build going should those die.
+    build() {
+      local code=0
+      if [ -t 3 ]; then
+        exec 4> >(exec ${jq} -nRj --unbuffered --arg host "$HOST" -f ${buildProgress} >&3 2>/dev/null)
+        PROGRESS_PID=$!
+      else
+        exec 4>/dev/null
+      fi
+      as_user "$NIX" build --log-format internal-json --out-link "$LINK_DIR/system" "$TARGET" "''${OVERRIDE[@]}" 2>&1 4>&- |
+        ${pkgs.gnugrep}/bin/grep --line-buffered -v '"type":1011[34][,}]' 4>&- |
+        ${pkgs.coreutils}/bin/tee -p /dev/fd/4 |
+        ${pkgs.rom}/bin/rom 4>&- || code=$?
+      stop_progress
+      return "$code"
+    }
+
+    # Nix reports no progress while it evaluates, so this stays until it builds
+    # or downloads something.
+    step evaluating
+    say "building $TARGET..."
+    STEP=building
+    build
     OUT=$(${readlink} -e "$LINK_DIR/system")
     CURRENT=$(${readlink} -e /run/current-system 2>/dev/null) || CURRENT=""
     if [ "$CURRENT" != "$OUT" ]; then
       if [ -n "$CURRENT" ]; then
+        step "comparing with the running system"
         ${pkgs.dix}/bin/dix diff "$CURRENT" "$OUT" || warn "dix diff failed"
       fi
     elif [ "$YES" -eq 0 ]; then
-      RESULT="$HOST unchanged, activation skipped"
+      RESULT="$HOST: unchanged, activation skipped"
       say "this machine already runs $OUT"
       if [ ! -t 0 ]; then
         say "not activating it again (pass --yes to)"
         exit 0
       fi
-      report blocked "Activate $HOST again?" permission
+      report blocked "$HOST: unchanged, activate it again?" permission
       read -r -p "Activate it again? [y/N] " answer || answer=""
       case "$answer" in
         [yY] | [yY][eE][sS]) ;;
@@ -344,19 +450,43 @@ pkgs.writeShellScriptBin "switch"
           ;;
       esac
     fi
-    report working "Setting the system profile for $HOST"
+    step "setting the system profile"
     say "activating $OUT..."
     as_root "$NIX_ENV" -p /nix/var/nix/profiles/system --set "$OUT"
     rm -rf "$LINK_DIR"
     LINK_DIR=""
-    report working "Activating $HOST"
+    step activating
     ${
       if pkgs.stdenv.hostPlatform.isDarwin then
-        ''as_root "$OUT"/activate''
+        # bash
+        ''
+          # Reports the steps that nix-darwin ("setting up users..."),
+          # home-manager ("Activating linkGeneration") and Homebrew ("Upgrading
+          # foo") print. Lines with colors are warnings and errors.
+          follow_activation() {
+            local line
+            while IFS= read -r line; do
+              line=''${line%$'\r'}
+              case "$line" in
+                *[[:cntrl:]]*) ;;
+                *... | Activating\ * | Installing\ * | Upgrading\ * | Tapping\ *)
+                  line=''${line%...}
+                  report working "$HOST: ''${line,}"
+                  ;;
+              esac
+            done
+          }
+          if [ -t 1 ] && [ -t 3 ]; then
+            as_root "$OUT"/activate 2>&1 | ${pkgs.coreutils}/bin/tee /dev/fd/3 | follow_activation
+          else
+            as_root "$OUT"/activate
+          fi''
       else
         # In its own systemd unit, as nixos-rebuild does, so a dropped SSH
         # connection can't stop it halfway. The unit name is nixos-rebuild's,
-        # so the two can't activate at the same time.
+        # so the two can't activate at the same time. Its output isn't read for
+        # steps: the reader would die with the connection, and the activation
+        # with it.
         # bash
         ''
           as_root "$(command -v systemd-run)" -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER \
@@ -410,5 +540,5 @@ pkgs.writeShellScriptBin "switch"
             fi
           fi''
     }
-    RESULT="Activated $HOST"
+    RESULT="$HOST: activated"
   ''
