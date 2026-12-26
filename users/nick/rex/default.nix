@@ -48,6 +48,8 @@ in
     "Workspace.interfaceStyle" = "blendTheme";
     "Workspace.tintsPanesWithProgramBackground" = false;
     "Workspace.showsActivePaneBorder" = true;
+    "Workspace.inactivePaneContentOpacity" = 0.9;
+    "Workspace.inactivePaneSurfaceOpacity" = 1.0;
     "Workspace.hiddenPaneButtons" = [
       "splitDown"
       "splitRight"
