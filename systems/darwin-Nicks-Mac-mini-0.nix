@@ -55,11 +55,11 @@
       # Manages reading materials and e-books
       # "crossover" # keeping specific version instead of latest
       # Required by VeraCrypt on Apple Silicon to mount encrypted volumes
-      # "fuse-t" # FIXME: this has an error in definition
+      "fuse-t"
       "hhkb"
       "jetbrains-toolbox"
       "steam"
-      # "veracrypt-fuse-t"
+      "veracrypt-fuse-t"
       "vmware-fusion"
     ];
   };
