@@ -28,7 +28,13 @@ pkgs.writeShellApplication {
             mkdir -p "''${dir%/*}"
             # Without -r it starts from the closest immutable ancestor of @, so
             # it shares no commits with @ that either side could still rewrite.
-            jj -R "$root" workspace add --colocate --name "$name" "$dir" >&2
+            # In a repo that was never pushed that is the empty root commit, so
+            # it starts from the last commit there.
+            base=()
+            if [[ -z $(jj -R "$root" log --no-graph -r 'heads(::@ & immutable()) ~ root()' -T commit_id) ]]; then
+              base=(-r @-)
+            fi
+            jj -R "$root" workspace add --colocate --name "$name" "''${base[@]}" "$dir" >&2
           fi
         else
           root=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
