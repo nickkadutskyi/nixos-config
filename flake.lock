@@ -426,6 +426,27 @@
         "type": "github"
       }
     },
+    "nib": {
+      "inputs": {
+        "fenix": [],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798296505,
+        "narHash": "sha256-eyqIrHWf6j3uacTvG+H4qMEK+w+AE1imJaZffVfuagw=",
+        "owner": "manic-systems",
+        "repo": "nib",
+        "rev": "9d0c986f5d7d4f8943df9d307fe709453611759d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "manic-systems",
+        "repo": "nib",
+        "type": "github"
+      }
+    },
     "nickkadutskyi-homebrew-cask": {
       "flake": false,
       "locked": {
@@ -628,6 +649,7 @@
         "ladybird": "ladybird",
         "llm-agents": "llm-agents",
         "neovim-nightly-overlay": "neovim-nightly-overlay",
+        "nib": "nib",
         "nickkadutskyi-homebrew-cask": "nickkadutskyi-homebrew-cask",
         "nix-darwin": "nix-darwin",
         "nix-homebrew": "nix-homebrew",

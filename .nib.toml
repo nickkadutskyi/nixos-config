@@ -1,0 +1,14 @@
+#:schema https://raw.githubusercontent.com/manic-systems/nib/main/nib.schema.json
+
+# nib picks only the first NixOS host by itself, also on a Mac. With these it
+# checks each module against every machine that imports it.
+[eval]
+configurations = [
+  "darwinConfigurations.Nicks-MacBook-Air-0",
+  "darwinConfigurations.Nicks-Mac-mini-0",
+  "nixosConfigurations.Nicks-MacBook-Air-1",
+]
+
+[lint]
+# Some inputs keep their own nixpkgs on purpose, to match their binary caches.
+ignore = ["duplicate-flake-input"]

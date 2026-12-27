@@ -105,6 +105,14 @@
       inputs.devtools.inputs.nixpkgs.follows = "xilo/nixpkgs";
     };
 
+    # Nix linter and language server for Neovim, not in nixpkgs yet. It has no
+    # binary cache, so it builds locally. fenix is only for its Zed extension.
+    nib = {
+      url = "github:manic-systems/nib";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.fenix.follows = "";
+    };
+
     # Ladybird's official AppImage for x86_64 Linux; the Macs use Homebrew.
     # Its CI tests each release in a NixOS VM before it moves to it.
     ladybird = {
@@ -131,6 +139,7 @@
         (import ./pkgs)
         (final: prev: {
           xilo = inputs.xilo.packages.${final.stdenv.hostPlatform.system}.default;
+          nib = inputs.nib.packages.${final.stdenv.hostPlatform.system}.default;
         })
         # Nightly Neovim, downloaded from nix-community.cachix.org instead of
         # built. The overlay's CI builds `checks.<system>.neovim`, which is the
