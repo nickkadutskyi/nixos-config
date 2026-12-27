@@ -5,6 +5,10 @@
 final: prev: {
   aws_cd_deployments = import ./aws_cd_deployments.nix { pkgs = final; };
   aws_ec2_instances = import ./aws_ec2_instances.nix { pkgs = final; };
+  btop = import ./btop.nix {
+    pkgs = final;
+    inherit (prev) btop;
+  };
   claude-worktree = import ./claude-worktree.nix { pkgs = final; };
   devenv-profile = import ./devenv-profile.nix { pkgs = final; };
   list-projects = import ./list-projects.nix { pkgs = final; };
