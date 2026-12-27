@@ -43,9 +43,7 @@ in
     pkgs.process-compose
     pkgs.bash-language-server
     pkgs.nixfmt # Reformats Nix code
-    # Nix language server. LLVM 23 breaks nixd 2.9.4. Remove the override once
-    # nixpkgs-unstable includes https://github.com/NixOS/nixpkgs/pull/606829
-    (pkgs.nixd.override { llvmPackages = pkgs.llvmPackages_21; })
+    pkgs.nixd # Nix language server
     # Reformats shell script
     pkgs.shfmt
 
