@@ -44,23 +44,18 @@ in
     pkgs.bash-language-server
     pkgs.nixfmt # Reformats Nix code
     pkgs.nixd # Nix language server
-    # Reformats shell script
     pkgs.shfmt
 
     # ----------------------------------------------------------------
     # Other Packages
     # ----------------------------------------------------------------
 
-    # Simple, modern and secure encryption tool
     pkgs.age
-    # Feature–rich alternative to ls
-    pkgs.eza
-    # Fuzzy finder
-    pkgs.fzf
-    pkgs.jq # Parses JSON
+    pkgs.eza # Instead of ls in `le` alias
+    pkgs.fzf # In select-project function
+    pkgs.jq
     pkgs.rom # Shows Nix build progress, e.g. in `make deploy`
-    # Manages secrets
-    pkgs.sops
+    pkgs.sops # To distribute secrets
     pkgs.tree-sitter
     # To watch commands. The patch keeps styles like ESC[0;32m (used by gh),
     # see https://github.com/sachaos/viddy/pull/208; drop it once that's released.
