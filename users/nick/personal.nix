@@ -158,11 +158,22 @@ in
   #---------------------------------------------------------------------
   # Coding agents
   #---------------------------------------------------------------------
+  # Every agent gets agents/AGENTS.md as its global instructions. Claude Code
+  # also gets agents/CLAUDE.md, about the jj workspaces that only it uses.
+  home.file.".gemini/config/AGENTS.md".source = ./agents/AGENTS.md; # Antigravity
+  home.file.".grok/AGENTS.md".source = ./agents/AGENTS.md;
+  # Grok Build would read ~/.claude/CLAUDE.md as well.
+  home.sessionVariables.GROK_CLAUDE_AGENTS_ENABLED = "false";
+
   # Claude Code and Rex also write to ~/.claude/settings.json, so the hooks are
   # merged into it on each switch instead of replacing the file.
   programs.claude-code = {
     enable = true;
     package = llmAgents.claude-code;
+    context = lib.concatMapStringsSep "\n" builtins.readFile [
+      ./agents/AGENTS.md
+      ./agents/CLAUDE.md
+    ];
     mutableSettings = true;
     settings.hooks =
       let
@@ -189,6 +200,7 @@ in
   programs.codex = {
     enable = true;
     package = llmAgents.codex;
+    context = ./agents/AGENTS.md;
     mutableSettings = true;
     settings = {
       approval_policy = "on-request";
@@ -206,6 +218,9 @@ in
   '';
 
   xdg.configFile = {
+    "amp/AGENTS.md".source = ./agents/AGENTS.md;
+    # Without its own file, OpenCode reads ~/.claude/CLAUDE.md.
+    "opencode/AGENTS.md".source = ./agents/AGENTS.md;
     "1Password/ssh/agent.toml".text = import ./1p/ssh/agent.nix { inherit machine; };
     "ghostty/config".text = import ./ghostty/config.nix { inherit isDarwin; };
     "ghostty/themes" = {
