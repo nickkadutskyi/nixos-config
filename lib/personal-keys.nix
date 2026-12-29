@@ -6,7 +6,7 @@
 # accept. The Makefile's install-time root list is separate.
 map (m: builtins.readFile ../users/nick/ssh/${m}.pub) [
   "mba0"
-  "Nicks-MacBook-Air-1"
+  "mba1"
   "mini0"
   "Nicks-iPhone-0"
 ]

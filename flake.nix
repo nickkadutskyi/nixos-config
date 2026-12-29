@@ -198,7 +198,7 @@
         user = "nick";
         isDarwin = true;
       };
-      nixosConfigurations.Nicks-MacBook-Air-1 = mkSystem "Nicks-MacBook-Air-1" {
+      nixosConfigurations.mba1 = mkSystem "mba1" {
         roles = [ "personal" ];
         system = "x86_64-linux";
         user = "nick";

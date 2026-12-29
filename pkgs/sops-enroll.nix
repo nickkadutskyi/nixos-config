@@ -2,7 +2,7 @@
 # Keeps nixos-config-private's SOPS policy in line with its recipient registry,
 # run as `sops-enroll --sync` or `sops-enroll --check` from that repository
 # (or with it in ~/Developer or ~/.config). Without a mode, enroll the local
-# personal machine from the private checkout. Use --ssh mba1 Nicks-MacBook-Air-1
+# personal machine from the private checkout. Use --ssh mba1 mba1
 # for a remote machine with the pinned tools. Use --server --ssh x2400
 # Server-ThinkPad-x240-0 to grant only server access. --new stages a replacement in
 # key.txt.new for review, without changing the live key or checkout.

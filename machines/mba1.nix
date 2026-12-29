@@ -7,7 +7,7 @@
 
 {
   imports = [
-    ./hardware/Nicks-MacBook-Air-1.nix
+    ./hardware/mba1.nix
   ];
 
   # Bootloader.

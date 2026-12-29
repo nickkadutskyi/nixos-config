@@ -6,7 +6,7 @@
 configurations = [
   "darwinConfigurations.mba0",
   "darwinConfigurations.mini0",
-  "nixosConfigurations.Nicks-MacBook-Air-1",
+  "nixosConfigurations.mba1",
 ]
 
 [lint]

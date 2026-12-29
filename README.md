@@ -30,8 +30,9 @@ name as used in the flakes, e.g. `mba2`.
      entry in `flake.nix` with `roles = [ "personal" ];`, which loads the
      `personal.nix` and `<type>-personal.nix` files
    - its SSH public key (from the 1Password item) as `users/nick/ssh/<Hostname>.pub`.
-     Add it to `lib/personal-keys.nix`, authorize it on GitHub, add the Rex
-     label in `users/nick/personal.nix`, and switch the machines it will log in to.
+     Add it to `lib/personal-keys.nix`, authorize it on GitHub, add the machine
+     to `personalMachines` in `users/nick/personal.nix`, and switch the machines
+     it will log in to.
 3. **nixos-config-private:** add the same entry to its `flake.nix`, and any
    private files for the machine (see its README).
 4. Push both. Shared personal secrets need nothing else: `sops-enroll` adds

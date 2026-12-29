@@ -15,13 +15,12 @@ let
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
   # Coding agents built by numtide, updated several times a day.
   llmAgents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
-  # Each personal machine's Rex label, as its Rex app and the other machines'
-  # Rex hosts know it.
-  rexLabels = {
-    mini0 = "mini0";
-    mba0 = "mba0";
-    "Nicks-MacBook-Air-1" = "mba1";
-  };
+  # The personal machines, by the name they have everywhere, also as Rex hosts.
+  personalMachines = [
+    "mba0"
+    "mba1"
+    "mini0"
+  ];
 in
 {
   #---------------------------------------------------------------------
@@ -123,7 +122,7 @@ in
         IdentitiesOnly = true;
         # This machine's key, then the others': a forwarded agent holds the key
         # of the machine it comes from, and ssh skips keys the agent lacks.
-        IdentityFile = map (m: "${homeDir}/.ssh/pub/${m}.pub") ([ machine ] ++ lib.remove machine (lib.attrNames rexLabels));
+        IdentityFile = map (m: "${homeDir}/.ssh/pub/${m}.pub") ([ machine ] ++ lib.remove machine personalMachines);
         IdentityAgent =
           if isDarwin then
             "${homeDir}/Library/Group\\ Containers/2BUA8C4S2C.com.1password/t/agent.sock"
@@ -141,10 +140,10 @@ in
   # where you are. Only the Macs run the Rex app that sessions are used from;
   # every personal machine accepts the forwarded agent.
   services.rex-ssh-agent = {
-    label = rexLabels.${machine};
+    label = machine;
     forward = {
       enable = isDarwin;
-      to = lib.attrValues rexLabels;
+      to = personalMachines;
     };
     receive = {
       enable = true;
