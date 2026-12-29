@@ -5,7 +5,7 @@
 [eval]
 configurations = [
   "darwinConfigurations.Nicks-MacBook-Air-0",
-  "darwinConfigurations.Nicks-Mac-mini-0",
+  "darwinConfigurations.mini0",
   "nixosConfigurations.Nicks-MacBook-Air-1",
 ]
 

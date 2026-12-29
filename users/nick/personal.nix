@@ -18,7 +18,7 @@ let
   # Each personal machine's Rex label, as its Rex app and the other machines'
   # Rex hosts know it.
   rexLabels = {
-    "Nicks-Mac-mini-0" = "mini0";
+    mini0 = "mini0";
     "Nicks-MacBook-Air-0" = "mba0";
     "Nicks-MacBook-Air-1" = "mba1";
   };

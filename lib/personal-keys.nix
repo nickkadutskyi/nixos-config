@@ -7,6 +7,6 @@
 map (m: builtins.readFile ../users/nick/ssh/${m}.pub) [
   "Nicks-MacBook-Air-0"
   "Nicks-MacBook-Air-1"
-  "Nicks-Mac-mini-0"
+  "mini0"
   "Nicks-iPhone-0"
 ]

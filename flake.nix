@@ -203,7 +203,7 @@
         system = "x86_64-linux";
         user = "nick";
       };
-      darwinConfigurations.Nicks-Mac-mini-0 = mkSystem "Nicks-Mac-mini-0" {
+      darwinConfigurations.mini0 = mkSystem "mini0" {
         roles = [ "personal" ];
         system = "aarch64-darwin";
         user = "nick";

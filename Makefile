@@ -220,7 +220,7 @@ x2400/install: require-addr x2400/trust
 	  nixos-generate-config --root /mnt
 	'
 	# A base system that root logs into with the personal machines' keys only.
-	keys=$$(for m in Nicks-MacBook-Air-0 Nicks-MacBook-Air-1 Nicks-Mac-mini-0; do
+	keys=$$(for m in Nicks-MacBook-Air-0 Nicks-MacBook-Air-1 mini0; do
 	  printf '    "%s"\n' "$$(cat $(MAKEFILE_DIR)/users/nick/ssh/$$m.pub)"
 	done)
 	$(INSTALLER_SSH) 'cat > /mnt/etc/nixos/bootstrap.nix && sed -i "s|./hardware-configuration.nix|& ./bootstrap.nix|" /mnt/etc/nixos/configuration.nix' <<EOF
