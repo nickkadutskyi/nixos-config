@@ -258,7 +258,6 @@ in
         restart_service = true;
       }
       "ca-certificates"
-      "macmon"
       "ncurses"
       "dunglas/frankenphp/frankenphp"
       "xz"
