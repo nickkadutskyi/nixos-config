@@ -102,12 +102,29 @@ function pc-theme() {
   print "JetBrains $mode — press Ctrl-T then Shift-F in process-compose to reload."
 }
 
-# The flake launcher forwards arguments to process-compose up and attach.
+# process-compose reads its theme from settings.yaml. It writes that file too,
+# e.g. when another theme is picked, so set the theme again before each start.
+_pc_use_custom_theme() {
+  local file=${XDG_CONFIG_HOME:-$HOME/.config}/process-compose/settings.yaml
+  local -a lines
+  [[ -r $file ]] && lines=( "${(@f)$(<"$file")}" )
+  (( ${lines[(I)theme: Custom Style]} )) && return 0
+  lines=( 'theme: Custom Style' "${(@)lines:#(theme:*|)}" )
+  print -rl -- "${lines[@]}" >| "$file"
+}
+
+# Don't pass --theme to process-compose: devenv may put `--` before the
+# arguments, and then process-compose takes them for process names.
 function devenv() {
-  if [[ $1 == up && -n ${commands[devenv-flake-up]} && -n ${commands[process-compose]} &&
-        -z $PROC_COMP_CONFIG && -z ${(M)@:#--theme(|=*)} ]]; then
-    [[ -n $_terminal_theme ]] && pc-theme "$_terminal_theme" >/dev/null
-    command devenv "$@" --theme 'Custom Style'
+  if [[ $1 != up || -z ${commands[devenv-flake-up]} || -n $PROC_COMP_CONFIG ||
+        -n ${(M)@:#--theme(|=*)} ]]; then
+    command devenv "$@"
+    return
+  fi
+  [[ -n $_terminal_theme ]] && pc-theme "$_terminal_theme" >/dev/null
+  _pc_use_custom_theme
+  if [[ -t 0 && -t 1 && -n ${commands[pc-follow-terminal-theme]} ]]; then
+    pc-follow-terminal-theme "${XDG_CONFIG_HOME:-$HOME/.config}/process-compose" devenv "$@"
   else
     command devenv "$@"
   fi

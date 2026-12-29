@@ -41,6 +41,11 @@ in
     # Tooling
     # ----------------------------------------------------------------
     pkgs.process-compose
+    # Used by the devenv function in ./zsh/terminal-theme.zsh
+    (pkgs.writeScriptBin "pc-follow-terminal-theme" ''
+      #!${pkgs.expect}/bin/expect -f
+      ${builtins.readFile ./process-compose/follow-terminal-theme.exp}
+    '')
     pkgs.bash-language-server
     pkgs.nixfmt # Reformats Nix code
     pkgs.nixd # Nix language server

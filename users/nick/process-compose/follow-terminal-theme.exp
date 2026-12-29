@@ -1,0 +1,49 @@
+# Runs a command and links process-compose's active theme to the style that
+# the terminal reports while the command runs. Usage:
+#
+#   pc-follow-terminal-theme <process-compose config dir> <command> [args...]
+#
+# Only the program that reads the terminal sees its reports (DEC mode 2031),
+# and process-compose ignores them. So the command gets a terminal of its own,
+# and this script passes everything between the two.
+log_user 0
+set timeout -1
+set base [lindex $argv 0]
+
+proc use_theme {mode} {
+  global base
+  # A failed link must not end the services.
+  catch {exec ln -sf "$base/jb-$mode.yaml" "$base/jb-active.yaml"}
+}
+
+proc copy_size {} {
+  global spawn_out
+  catch {
+    set rows [stty rows]
+    set columns [stty columns]
+    stty rows $rows columns $columns < $spawn_out(slave,name)
+  }
+}
+
+spawn -noecho {*}[lrange $argv 1 end]
+trap copy_size WINCH
+copy_size
+
+# Pass bytes through as they are, whatever the locale.
+fconfigure $spawn_id -encoding binary
+fconfigure $user_spawn_id -encoding binary
+remove_nulls 0
+
+send_user "\033\[?2031h"
+# -nobuffer sends each key on at once. Without it, Escape waits for the next
+# key, because the reports start with it too.
+interact {
+  -nobuffer -re "\033\\\[\\?997;1n" { use_theme dark }
+  -nobuffer -re "\033\\\[\\?997;2n" { use_theme light }
+}
+catch {send_user "\033\[?2031l"}
+
+set status [wait]
+# A command killed by a signal has no exit code of its own.
+if {[lindex $status 4] eq "CHILDKILLED"} { exit 1 }
+exit [lindex $status 3]
