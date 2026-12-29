@@ -61,6 +61,37 @@ let
       echo "== $(date) done"
     '';
   };
+  # The macOS firewall looks up tailscaled's file for every incoming connection.
+  # Once optimise-store (above) has hard-linked it, the firewall may find it as
+  # /nix/store/.links/<hash>, in a folder with 700,000 files. That takes 22
+  # seconds instead of 0.1, so the firewall falls behind and SSH, screen sharing
+  # and everything else coming in hangs (mini0, December 2026). A copy outside
+  # the store is never hard-linked. Only root can write there, as tailscaled
+  # runs as root. See https://github.com/NixOS/nix/issues/15590.
+  runTailscaled = pkgs.writeShellApplication {
+    name = "run-tailscaled";
+    runtimeInputs = [ pkgs.lsof ]; # as in nixpkgs' own wrapper
+    text = ''
+      # The program itself, not nixpkgs' wrapper script around it.
+      src=${config.services.tailscale.package}/bin/.tailscaled-wrapped
+      [ -e "$src" ] || src=${config.services.tailscale.package}/bin/tailscaled
+      dst=/usr/local/libexec/tailscaled
+
+      if ! /usr/bin/cmp -s "$src" "$dst"; then
+        # Replaced in one step: macOS kills a program whose file is overwritten.
+        if ! {
+          /usr/bin/install -d -o root -g wheel -m 755 "$(/usr/bin/dirname "$dst")" &&
+            /usr/bin/install -o root -g wheel -m 755 "$src" "$dst.new" &&
+            /bin/mv -f "$dst.new" "$dst"
+        }; then
+          echo "run-tailscaled: couldn't update $dst" >&2
+        fi
+      fi
+      # Rather a slow firewall than no Tailscale.
+      [ -x "$dst" ] || dst=$src
+      exec "$dst" "$@"
+    '';
+  };
 in
 {
   nix.settings = {
@@ -150,6 +181,8 @@ in
 
   # Keep SSH reachable before login, including mini0 as the initrd jump host.
   services.tailscale.enable = true;
+  # Runs from a copy outside the Nix store, see runTailscaled above.
+  launchd.daemons.tailscaled.command = lib.mkForce "${runTailscaled}/bin/run-tailscaled";
 
   # tailscaled writes split DNS files itself and rejects symlinks outside /etc/resolver.
   environment.etc."resolver/ts.net".enable = false;
