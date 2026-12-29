@@ -5,7 +5,7 @@
 # Never add a server key here: x2400 must hold no key the personal machines
 # accept. The Makefile's install-time root list is separate.
 map (m: builtins.readFile ../users/nick/ssh/${m}.pub) [
-  "Nicks-MacBook-Air-0"
+  "mba0"
   "Nicks-MacBook-Air-1"
   "mini0"
   "Nicks-iPhone-0"

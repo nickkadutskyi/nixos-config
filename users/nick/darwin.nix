@@ -46,7 +46,7 @@ let
   # the CPU name above its core list says which are which.
   btopCpuNames = {
     mini0 = "M2 Pro C0-3=E C4-9=P";
-    Nicks-MacBook-Air-0 = "M2 C0-3=E C4-7=P";
+    mba0 = "M2 C0-3=E C4-7=P";
   };
 in
 {

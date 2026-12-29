@@ -19,7 +19,7 @@ let
   # Rex hosts know it.
   rexLabels = {
     mini0 = "mini0";
-    "Nicks-MacBook-Air-0" = "mba0";
+    mba0 = "mba0";
     "Nicks-MacBook-Air-1" = "mba1";
   };
 in

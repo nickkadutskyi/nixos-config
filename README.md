@@ -16,7 +16,7 @@ changes.
 A new machine is set up in two stages: first this public configuration, which
 installs 1Password and the tools, then, once 1Password is signed in, the
 private configuration and the secrets. `<Hostname>` below is the machine's
-name as used in the flakes, e.g. `Nicks-MacBook-Air-2`.
+name as used in the flakes, e.g. `mba2`.
 
 ## Before you start (on a machine that's already set up)
 
@@ -158,7 +158,7 @@ loads this repository plus any roots passed through `extraLayers`, such as a
 private repository:
 
 ```nix
-nixos-config.mkSystem "Nicks-MacBook-Air-0" {
+nixos-config.mkSystem "mba0" {
   system = "aarch64-darwin";
   user = "nick";
   isDarwin = true;
@@ -192,7 +192,7 @@ These configurations can have:
 - shared configs by system type named `[darwin|nixos].nix`
 - role configs named `[role].nix` or `[darwin|nixos]-[role].nix`, e.g.
   `server.nix` or `darwin-personal.nix` (see Roles)
-- By architecture and OS named `[system]-[hostname].nix`, e.g. `aarch64-darwin-Nicks-MacBook-Air-0.nix`
+- By architecture and OS named `[system]-[hostname].nix`, e.g. `aarch64-darwin-mba0.nix`
 - By system type named `[darwin|nixos]-[hostname].nix`
 
 **Users** represent user-level configurations located in `/users`.
@@ -208,8 +208,8 @@ Within each root, `mkSystem` loads these files from each of `systems/` and
   - `shared.nix`
   - `<systemType>.nix`, where `systemType` is `darwin` when `isDarwin = true`, otherwise `nixos`
 - The host file, the first that exists of:
-  1. `<system>-<machine>.nix`, e.g. `aarch64-darwin-Nicks-MacBook-Air-0.nix`
-  2. `<systemType>-<machine>.nix`, e.g. `darwin-Nicks-MacBook-Air-0.nix`
+  1. `<system>-<machine>.nix`, e.g. `aarch64-darwin-mba0.nix`
+  2. `<systemType>-<machine>.nix`, e.g. `darwin-mba0.nix`
 
 A host file doesn't need to import the baselines, and a host can't skip them:
 override a single setting with `lib.mkForce` instead. Importing a baseline

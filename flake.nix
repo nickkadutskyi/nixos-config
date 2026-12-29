@@ -192,7 +192,7 @@
             ;
         }
       );
-      darwinConfigurations.Nicks-MacBook-Air-0 = mkSystem "Nicks-MacBook-Air-0" {
+      darwinConfigurations.mba0 = mkSystem "mba0" {
         roles = [ "personal" ];
         system = "aarch64-darwin";
         user = "nick";

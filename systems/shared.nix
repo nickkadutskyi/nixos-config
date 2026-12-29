@@ -14,7 +14,7 @@ let
   inherit (pkgs.stdenv.hostPlatform) isDarwin isLinux;
 in
 {
-  # Hostname from the configuration's name, e.g. Nicks-MacBook-Air-0.
+  # Hostname from the configuration's name, e.g. mba0.
   networking.hostName = lib.mkDefault machine;
 
   nix = {

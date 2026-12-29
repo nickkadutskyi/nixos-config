@@ -44,7 +44,7 @@ let
   existing = builtins.filter builtins.pathExists;
 
   # The most specific host file in loc, as a list with zero or one items:
-  # e.g. aarch64-darwin-Nicks-MacBook-Air-0.nix, else darwin-Nicks-MacBook-Air-0.nix.
+  # e.g. aarch64-darwin-mba0.nix, else darwin-mba0.nix.
   hostFile =
     loc:
     lib.take 1 (existing [
