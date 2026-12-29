@@ -31,7 +31,7 @@
   };
 
   # SSH into the initrd to unlock the disks remotely, like x2400:
-  #   ssh mba1_initrd_lan_eth
+  #   ssh mba1-initrd_lan_eth
   # Only over the Thunderbolt Ethernet adapter (tg3); the Wi-Fi card needs the
   # proprietary wl driver. Port 2221 keeps the initrd host key apart from the
   # system's in known_hosts. Create the host key once before switching:
@@ -60,7 +60,7 @@
       networkConfig.DHCP = "yes";
       # networkd identifies itself by a generated ID, for which the router
       # doesn't hand out the address reserved for this adapter's MAC. The
-      # mba1_initrd SSH hosts expect that address.
+      # mba1-initrd SSH hosts expect that address.
       dhcpV4Config.ClientIdentifier = "mac";
     };
     # Answer pending disk-unlock prompts on SSH login, then leave a shell for
