@@ -25,7 +25,11 @@
       # browser on the tailnet can't use it.
       cors-origins = "http://kb-rog0:8080";
       parallel = 1;
-      ctx-size = 32768;
+      # As large as Claude Code's, for coding agents, and the same number as in
+      # opencode.json. It costs speed, because the context takes graphics memory
+      # from the model: 10 to 14 tokens per second. 131072 with cache-type-k and
+      # cache-type-v = "q8_0" and fit-target = 400 reaches 22 to 32.
+      ctx-size = 400000;
       # The model leaves memory after an hour without requests, and the next
       # request loads it again.
       sleep-idle-seconds = 3600;
