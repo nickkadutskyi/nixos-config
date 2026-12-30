@@ -7,7 +7,8 @@
 
 # NixOS in WSL on kb-rog0, a Windows laptop with another admin. Any Windows
 # admin can read everything in here, so it gets no secrets: no SOPS key, no
-# Xilo token and no login to the tailnet. nixos-config-private only adds Rex.
+# Xilo token and no login to the tailnet. nixos-config-private only adds Rex
+# and lets the Macs build here.
 {
   wsl = {
     enable = true;
@@ -29,6 +30,22 @@
   services.openssh.ports = [ 2222 ];
 
   time.timeZone = "America/Los_Angeles";
+
+  # WSL gets 20 threads and 32 GB of the laptop. The defaults allow 20 jobs x 20
+  # threads, which can run out of memory when several large packages compile at
+  # once.
+  nix.settings = {
+    max-jobs = 4;
+    cores = 5;
+  };
+  # For all builds together: kill one at 24 GB, so SSH and Rex always have
+  # memory left. No MemoryHigh: it slows a build that needs more so much that
+  # it hangs instead of failing. Only root's own builds, such as `sudo
+  # nixos-rebuild`, bypass the daemon and so this limit.
+  systemd.services.nix-daemon.serviceConfig = {
+    MemoryMax = "24G";
+    MemorySwapMax = "0";
+  };
 
   # Weekly, as in systems/nixos-personal.nix. The disk image on C: grows with
   # the store and doesn't shrink by itself.
