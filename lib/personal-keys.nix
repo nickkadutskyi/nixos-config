@@ -8,5 +8,5 @@ map (m: builtins.readFile ../users/nick/ssh/${m}.pub) [
   "mba0"
   "mba1"
   "mini0"
-  "Nicks-iPhone-0"
+  "iphone0"
 ]
