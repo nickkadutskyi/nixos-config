@@ -87,7 +87,16 @@ in
     # ----------------------------------------------------------------
     llmAgents.antigravity-cli
     llmAgents.hunk # configured in tools.development
-    llmAgents.opencode
+    # Skills only from ~/.agents/skills, which nixos-config-private fills. By
+    # default it also reads Claude Code's folder, with skills made for Claude.
+    (pkgs.symlinkJoin {
+      inherit (llmAgents.opencode) name meta;
+      paths = [ llmAgents.opencode ];
+      nativeBuildInputs = [ pkgs.makeWrapper ];
+      postBuild = ''
+        wrapProgram $out/bin/opencode --set OPENCODE_DISABLE_CLAUDE_CODE_SKILLS 1
+      '';
+    })
 
     # ----------------------------------------------------------------
     # Cloud CLIs
