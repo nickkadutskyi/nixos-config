@@ -190,6 +190,21 @@ can read everything in WSL, so it gets no secrets and isn't enrolled with
   6. Pin its new SSH host key in nixos-config-private's `known_hosts`, `switch`
      a Mac, and run `make kb-rog0-wsl/deploy` there to add Rex.
 
+## Local models
+
+Two llama.cpp servers, for the tailnet only. Each has a chat page at its address
+and an OpenAI-compatible API under `/v1`. A model leaves memory after an hour
+without requests, and the next request loads it again.
+
+- `http://kb-rog0:8080`: Qwen4, on Windows. Set in
+  `systems/nixos-kb-rog0-wsl.nix`.
+- `http://mini0:8080`: Muse Glimmer 1.5, set in `systems/darwin-mini0.nix`. The
+  first start downloads 18 GB. `/var/lib/llama-cpp` has the models, also those no
+  longer used, and `server.log`. To restart it:
+  ```sh
+  sudo launchctl kickstart -k system/org.nixos.llama-cpp
+  ```
+
 ## Day to day
 
 - `switch` on any machine, locally or over SSH: it fetches both repositories,
