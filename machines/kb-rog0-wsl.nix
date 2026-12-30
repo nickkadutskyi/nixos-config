@@ -38,12 +38,12 @@
     max-jobs = 4;
     cores = 5;
   };
-  # For all builds together: kill one at 24 GB, so SSH and Rex always have
-  # memory left. No MemoryHigh: it slows a build that needs more so much that
-  # it hangs instead of failing. Only root's own builds, such as `sudo
-  # nixos-rebuild`, bypass the daemon and so this limit.
+  # For all builds together: kill one at 12 GB, so a large language model fits
+  # next to them in the laptop's 48 GB. No MemoryHigh: it slows a build that
+  # needs more so much that it hangs instead of failing. Only root's own
+  # builds, such as `sudo nixos-rebuild`, bypass the daemon and so this limit.
   systemd.services.nix-daemon.serviceConfig = {
-    MemoryMax = "24G";
+    MemoryMax = "12G";
     MemorySwapMax = "0";
   };
 
