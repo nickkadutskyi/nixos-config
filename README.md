@@ -134,11 +134,19 @@ can read everything in WSL, so it gets no secrets and isn't enrolled with
 
 - `make kb-rog0-wsl/deploy`: build it on itself and switch it. `BUILDER=mba1`
   builds on mba1 and copies the result over SSH.
+- NixOS also writes two things to nick's home folder on Windows, at every start
+  and switch: `.wslconfig`, which applies after a `wsl --shutdown`, and the
+  setup of the llama.cpp server that runs there. When that setup has to run, the
+  deploy says so. In PowerShell as administrator, or with `ssh kb-rog0`:
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File C:\Users\nick\llama-cpp\setup.ps1
+  ```
 - Reinstall, as nick in an admin PowerShell on kb-rog0:
   1. Install the `.msi` from the
      [WSL releases](https://github.com/microsoft/WSL/releases/latest). Over SSH,
      `wsl --install` exits without installing anything.
-  2. Create `%USERPROFILE%\.wslconfig`:
+  2. Create `%USERPROFILE%\.wslconfig`. NixOS keeps it up to date later, but
+     WSL needs it from the first start:
      ```ini
      [general]
      instanceIdleTimeout=-1

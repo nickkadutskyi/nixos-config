@@ -14,8 +14,9 @@
     enable = true;
     defaultUser = user;
     # Don't mount C: or run Windows programs, so nothing here touches Windows
-    # by accident. It's no security boundary: WSL runs as a Windows admin, and
-    # root here can still mount C: by hand and read every account's files.
+    # by accident. Only modules/nixos/windows mounts C:, for a moment, to copy
+    # files there. It's no security boundary: WSL runs as a Windows admin,
+    # and root here can mount C: and read every account's files.
     wslConf = {
       interop = {
         enabled = false;
@@ -24,6 +25,19 @@
       automount.enabled = false;
     };
   };
+
+  # WSL's own settings. Windows reads them before it starts WSL, so a change
+  # needs a `wsl --shutdown` after the switch.
+  windows.homeFiles.".wslconfig" = pkgs.writeText "wslconfig" ''
+    # Written by NixOS in kb-rog0-wsl. Change it in nixos-config.
+    [general]
+    instanceIdleTimeout=-1
+
+    [wsl2]
+    networkingMode=mirrored
+    memory=32GB
+    vmIdleTimeout=-1
+  '';
 
   # WSL's mirrored networking shares the laptop's addresses and ports with
   # Windows, whose own SSH server has port 22. Tailscale runs on Windows only.
