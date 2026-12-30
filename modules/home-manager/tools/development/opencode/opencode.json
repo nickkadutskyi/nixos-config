@@ -1,5 +1,36 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  // llama.cpp on kb-rog0, on the tailnet only. The context is its ctx-size in
+  // systems/nixos-kb-rog0-wsl.nix.
+  "providers": {
+    "kb-rog0": {
+      "name": "kb-rog0",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://kb-rog0:8080/v1"
+      },
+      "models": {
+        "qwen4": {
+          "name": "Qwen4 35B",
+          "capabilities": {
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 400000,
+            "output": 32000
+          }
+        }
+      }
+    }
+  },
+  // As in Claude Code: compact when 33K tokens are left, 367K of 400K. This
+  // applies to every model.
+  "compaction": {
+    "auto": true,
+    "buffer": 33000
+  },
   "lsp": {
     "php intelephense": {
       "disabled": false,
