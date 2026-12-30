@@ -127,9 +127,7 @@ in
   config = lib.mkIf cfg.enable {
     windows.homeFiles = {
       "llama-cpp/setup.ps1" = ./llama-cpp-setup.ps1;
-      "llama-cpp/setup.json" = pkgs.writeText "llama-cpp-setup.json" (
-        builtins.toJSON (setup // { inherit id; })
-      );
+      "llama-cpp/setup.json" = pkgs.writeText "llama-cpp-setup.json" (builtins.toJSON (setup // { inherit id; }));
     };
 
     windows.checks = ''

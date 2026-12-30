@@ -6,10 +6,8 @@
     shareOnTailnet = true;
     build = "b13813";
     archives = {
-      "llama-b13813-bin-win-cuda-13.5-x64.zip" =
-        "a5f90c61bb1c3b758c822ac37c4d82284ca4aaf7c3a792dc6bbb4c7434a1bfc5";
-      "cudart-llama-bin-win-cuda-13.5-x64.zip" =
-        "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba";
+      "llama-b13813-bin-win-cuda-13.5-x64.zip" = "a5f90c61bb1c3b758c822ac37c4d82284ca4aaf7c3a792dc6bbb4c7434a1bfc5";
+      "cudart-llama-bin-win-cuda-13.5-x64.zip" = "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba";
     };
     model = rec {
       repository = "unsloth/Qwen4-35B-A3B-GGUF";
