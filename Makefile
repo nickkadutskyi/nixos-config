@@ -10,6 +10,9 @@
 #                                              unless FORCE=1
 #   make x2400/deploy                          `deploy` for x2400, whatever HOST
 #                                              and NAME say (BUILDER still works)
+#   make kb-rog0-wsl/deploy                    build kb-rog0-wsl on itself and
+#                                              switch it (BUILDER=mba1 builds
+#                                              there and copies it over SSH)
 #
 # Reinstall x2400: boot it from the NixOS installer, set a root password with
 # `passwd` on its console, and note its IP address. Then:
@@ -113,7 +116,7 @@ out=$$(ssh $(BUILDER) "readlink -e .cache/$(HOST)-system")
 echo "built $$out on $(BUILDER)"
 endef
 
-.PHONY: build deploy x2400/deploy x2400/trust x2400/install x2400/keys x2400/bootstrap require-private require-addr
+.PHONY: build deploy kb-rog0-wsl/deploy x2400/deploy x2400/trust x2400/install x2400/keys x2400/bootstrap require-private require-addr
 
 build:
 	host=$$(scutil --get LocalHostName 2>/dev/null || hostname -s)
@@ -180,6 +183,24 @@ deploy: require-private
 x2400/deploy: override HOST := x2400
 x2400/deploy: override NAME := $(X2400)
 x2400/deploy: deploy
+
+# kb-rog0-wsl has no Xilo token, so it can't fetch its system from Xilo as
+# `deploy` does. It builds its own, or this machine copies the result over from
+# BUILDER. mba1 doesn't sign what it builds, hence --no-check-sigs, which works
+# because nick is trusted on kb-rog0-wsl.
+kb-rog0-wsl/deploy: override HOST := kb-rog0-wsl
+kb-rog0-wsl/deploy: override NAME := kb-rog0-wsl
+kb-rog0-wsl/deploy: BUILDER := kb-rog0-wsl
+kb-rog0-wsl/deploy: require-private
+	$(build_system)
+	if [ "$(BUILDER)" != "$(HOST)" ]; then
+	  nix copy --no-check-sigs --from ssh-ng://$(BUILDER) --to ssh-ng://$(HOST) "$$out"
+	fi
+	# In its own systemd unit, like `deploy`.
+	ssh $(HOST) "sudo nix-env -p /nix/var/nix/profiles/system --set $$out \
+	  && sudo systemd-run -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER --collect --no-ask-password \
+	    --pipe --quiet --service-type=exec --unit=nixos-rebuild-switch-to-configuration \
+	    $$out/bin/switch-to-configuration switch"
 
 # The installer gets a new host key on every boot, so compare it with the
 # installer's screen before anything is sent to it.

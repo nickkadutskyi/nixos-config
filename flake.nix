@@ -120,6 +120,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Runs NixOS as a WSL distro, where Windows provides the kernel and boot
+    nixos-wsl = {
+      url = "github:nix-community/NixOS-WSL/main";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Env management
     direnv-instant = {
       url = "github:Mic92/direnv-instant";
@@ -208,6 +214,11 @@
         system = "aarch64-darwin";
         user = "nick";
         isDarwin = true;
+      };
+      nixosConfigurations.kb-rog0-wsl = mkSystem "kb-rog0-wsl" {
+        system = "x86_64-linux";
+        user = "nick";
+        isWSL = true;
       };
     };
 }

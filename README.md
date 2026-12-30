@@ -126,6 +126,62 @@ first switch, run it as `nix run nixpkgs#gnumake -- <target>`.
   system with the host keys), unlock the disk at the console, and
   `make x2400/bootstrap NIXADDR=<x2400 IP>`.
 
+## kb-rog0-wsl (NixOS in WSL)
+
+NixOS in WSL on kb-rog0, a Windows laptop with another admin. A Windows admin
+can read everything in WSL, so it gets no secrets and isn't enrolled with
+`sops-enroll`. SSH listens on port 2222, at the laptop's own addresses.
+
+- `make kb-rog0-wsl/deploy`: build it on itself and switch it. `BUILDER=mba1`
+  builds on mba1 and copies the result over SSH.
+- Reinstall, as nick in an admin PowerShell on kb-rog0:
+  1. Install the `.msi` from the
+     [WSL releases](https://github.com/microsoft/WSL/releases/latest). Over SSH,
+     `wsl --install` exits without installing anything.
+  2. Create `%USERPROFILE%\.wslconfig`:
+     ```ini
+     [general]
+     instanceIdleTimeout=-1
+
+     [wsl2]
+     networkingMode=mirrored
+     memory=32GB
+     vmIdleTimeout=-1
+     ```
+  3. Download `nixos.wsl` from the
+     [NixOS-WSL releases](https://github.com/nix-community/NixOS-WSL/releases/latest)
+     and install it:
+     ```powershell
+     wsl --install --from-file nixos.wsl --name kb-rog0-wsl --no-launch
+     ```
+  4. In `wsl -d kb-rog0-wsl -u root`, after defining `bootstrap_nix_config` as
+     in the macOS section, build the system. Use `boot`, not `switch`, because
+     the default user changes to nick:
+     ```sh
+     NIX_CONFIG="experimental-features = nix-command flakes
+     $bootstrap_nix_config" \
+       nixos-rebuild boot --flake 'github:nickkadutskyi/nixos-config#kb-rog0-wsl'
+     ```
+     Then activate it from PowerShell:
+     ```powershell
+     wsl -t kb-rog0-wsl; wsl -d kb-rog0-wsl --user root exit; wsl -t kb-rog0-wsl
+     ```
+  5. Let SSH in from the LAN and the tailnet, and start NixOS at boot without
+     a login:
+     ```powershell
+     New-NetFirewallHyperVRule -Name kb-rog0-wsl-ssh -DisplayName 'NixOS in WSL: SSH on 2222' `
+       -Direction Inbound -VMCreatorId '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}' -Protocol TCP `
+       -LocalPorts 2222 -RemoteAddresses LocalSubnet,100.64.0.0/10,fd7a:115c:a1e0::/48 -Action Allow
+     Register-ScheduledTask kb-rog0-wsl -Trigger (New-ScheduledTaskTrigger -AtStartup) `
+       -Action (New-ScheduledTaskAction 'C:\Program Files\WSL\wsl.exe' `
+         '-d kb-rog0-wsl -u root --exec /bin/sh -c "exec sleep infinity"') `
+       -Principal (New-ScheduledTaskPrincipal kb-rog0\nick -LogonType S4U -RunLevel Limited) `
+       -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+         -StartWhenAvailable -ExecutionTimeLimit 0 -RestartCount 10 -RestartInterval 0:1)
+     ```
+  6. Pin its new SSH host key in nixos-config-private's `known_hosts`, `switch`
+     a Mac, and run `make kb-rog0-wsl/deploy` there to add Rex.
+
 ## Day to day
 
 - `switch` on any machine, locally or over SSH: it fetches both repositories,
