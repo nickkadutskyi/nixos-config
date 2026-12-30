@@ -18,15 +18,15 @@
             "output": ["text"]
           },
           "limit": {
-            "context": 400000,
+            "context": 256000,
             "output": 32000
           }
         }
       }
     }
   },
-  // As in Claude Code: compact when 33K tokens are left, 367K of 400K. This
-  // applies to every model.
+  // As in Claude Code: compact when 33K tokens are left, so Qwen4 at 223K of
+  // 256K. This applies to every model.
   "compaction": {
     "auto": true,
     "buffer": 33000
