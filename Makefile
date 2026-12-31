@@ -110,7 +110,7 @@ ROM = grep --line-buffered -v '"type":1011[34][,}]' | $(or $(shell command -v ro
 define build_system
 $(public_override)
 drv=$$(nix eval --raw $${override[@]+"$${override[@]}"} "$(SYSTEM).drvPath")
-nix copy --no-eval-cache --derivation --to ssh-ng://$(BUILDER) $${override[@]+"$${override[@]}"} "$(SYSTEM)"
+nix copy --no-eval-cache $(COPY_FLAGS) --derivation --to ssh-ng://$(BUILDER) $${override[@]+"$${override[@]}"} "$(SYSTEM)"
 ssh $(BUILDER) "nix build --log-format internal-json --out-link .cache/$(HOST)-system '$$drv^*'" 2>&1 | $(ROM)
 out=$$(ssh $(BUILDER) "readlink -e .cache/$(HOST)-system")
 echo "built $$out on $(BUILDER)"
@@ -191,6 +191,9 @@ x2400/deploy: deploy
 kb-rog0-wsl/deploy: override HOST := kb-rog0-wsl
 kb-rog0-wsl/deploy: override NAME := kb-rog0-wsl
 kb-rog0-wsl/deploy: BUILDER := kb-rog0-wsl
+# Flake inputs that this machine got from Xilo only have Xilo's signature,
+# which kb-rog0-wsl doesn't trust.
+kb-rog0-wsl/deploy: COPY_FLAGS := --no-check-sigs
 kb-rog0-wsl/deploy: require-private
 	$(build_system)
 	if [ "$(BUILDER)" != "$(HOST)" ]; then
