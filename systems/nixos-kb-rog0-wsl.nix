@@ -26,18 +26,20 @@
       cors-origins = "http://kb-rog0:8080";
       parallel = 1;
       # Seven in ten coding agent sessions stay below this size. opencode.json
-      # has the same number. The context takes graphics memory from the model,
-      # so a larger one makes every answer slower. Storing it in 8 bits and
-      # leaving only 400 MiB of graphics memory free wins some of that back.
+      # has the same number. Stored in 8 bits, it takes less graphics memory.
       ctx-size = 256000;
       cache-type-k = "q8_0";
       cache-type-v = "q8_0";
-      fit-target = 400;
+      # Everything on the 8 GB graphics card except the experts, which are most
+      # of the model. Without this, llama.cpp calculates a slower split, and
+      # after sleeping it puts twice as much on the card as fits.
+      fit = "off";
+      n-gpu-layers = 99;
+      n-cpu-moe = 41;
       # The model leaves memory after an hour without requests, and the next
       # request loads it again.
       sleep-idle-seconds = 3600;
-      # The fastest of what was measured on this laptop. llama.cpp itself fits
-      # as much as it can on the 8 GB graphics card, and the model's lookup
+      # The fastest of what was measured on this laptop. The model's lookup
       # table stays on the SSD.
       threads = 10;
       lazy-mode = "on";
