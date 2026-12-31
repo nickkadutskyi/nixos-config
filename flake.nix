@@ -25,7 +25,7 @@
     };
 
     brew-src = {
-      url = "github:Homebrew/brew/7.0.22";
+      url = "github:Homebrew/brew/7.0.25";
       flake = false;
     };
 
