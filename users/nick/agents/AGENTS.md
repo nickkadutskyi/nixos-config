@@ -29,5 +29,5 @@ These rules apply when the repository root has a `.jj` directory. Use jj there, 
 ## Undoing
 
 - `jj op log` lists every operation with the command that made it, and `jj evolog -r <rev>` lists earlier versions of a change. Work that seems lost is usually in one of them.
-- `jj undo` undoes the last operation, and `jj op revert <operation>` undoes one specific operation.
+- `jj undo` undoes the last operation. Running it again goes one further back, and `jj redo` goes forward again. `jj op revert <operation>` undoes one specific operation.
 - Don't run `jj op restore` unless the user asks for it. It rolls back the whole repository, including what other sessions did since then.
