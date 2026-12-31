@@ -96,6 +96,8 @@ in
         wrapProgram $out/bin/opencode --set OPENCODE_DISABLE_CLAUDE_CODE_SKILLS 1
       '';
     })
+    # `claude --worktree` for OpenCode
+    pkgs.opencode-worktree
 
     # ----------------------------------------------------------------
     # Cloud CLIs

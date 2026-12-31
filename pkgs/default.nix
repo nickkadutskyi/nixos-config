@@ -13,6 +13,7 @@ final: prev: {
   devenv-profile = import ./devenv-profile.nix { pkgs = final; };
   list-projects = import ./list-projects.nix { pkgs = final; };
   markdown-preview = import ./markdown-preview { pkgs = final; };
+  opencode-worktree = import ./opencode-worktree.nix { pkgs = final; };
   personal-setup = import ./personal-setup.nix { pkgs = final; };
   prune-generations = import ./prune-generations.nix { pkgs = final; };
   rom = import ./rom {
