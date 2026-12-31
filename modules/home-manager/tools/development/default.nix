@@ -135,6 +135,9 @@ in
       };
       "opencode/opencode.json".source = ./opencode/opencode.json;
       "opencode/plugins/local-cache.ts".source = ./opencode/plugins/local-cache.ts;
+      "opencode/plugins/worktree.ts".source = pkgs.replaceVars ./opencode/plugins/worktree.ts {
+        claudeWorktree = lib.getExe pkgs.claude-worktree;
+      };
     };
     home.activation.hunkTheme = mkIf (!config.services.tool-theme.enable) (
       lib.hm.dag.entryAfter [ "linkGeneration" ] ''
