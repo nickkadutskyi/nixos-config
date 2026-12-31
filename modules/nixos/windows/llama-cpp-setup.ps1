@@ -8,7 +8,7 @@
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $setup = Get-Content -Raw "$PSScriptRoot\setup.json" | ConvertFrom-Json
-$bin = "$PSScriptRoot\bin\$($setup.build)"
+$bin = "$PSScriptRoot\bin\$($setup.bin)"
 
 # Downloads a file unless it's there with the right checksum. The checksum is
 # kept next to it, because reading a whole model on every run takes minutes.
@@ -30,8 +30,14 @@ function Get-Verified($url, $path, $sha256) {
   Set-Content "$path.sha256" $sha256
 }
 
-# A finished bin\<build> folder is complete, because it's renamed at the end.
+# A finished folder in bin is complete, because it's renamed at the end.
 if (-not (Test-Path $bin)) {
+  # Checked first, because these can't be downloaded.
+  foreach ($file in $setup.patchedFiles) {
+    $path = "$PSScriptRoot\patched\$($file.name)"
+    if (-not (Test-Path $path)) { throw "$path is missing. It has to be built and copied there." }
+    if ((Get-FileHash $path).Hash -ne $file.sha256) { throw "$path isn't the file that nixos-config expects." }
+  }
   if (Test-Path "$bin.new") { Remove-Item -Recurse -Force "$bin.new" }
   New-Item -ItemType Directory -Force "$bin.new" | Out-Null
   foreach ($archive in $setup.archives) {
@@ -40,7 +46,10 @@ if (-not (Test-Path $bin)) {
     tar.exe -xf $path -C "$bin.new"
     if ($LASTEXITCODE) { throw "Couldn't unpack $path." }
   }
-  Rename-Item "$bin.new" $setup.build
+  foreach ($file in $setup.patchedFiles) {
+    Copy-Item -Force "$PSScriptRoot\patched\$($file.name)" "$bin.new"
+  }
+  Rename-Item "$bin.new" $setup.bin
   Remove-Item -Recurse -Force "$PSScriptRoot\download"
 }
 

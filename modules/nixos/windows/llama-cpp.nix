@@ -17,6 +17,13 @@ let
   setup = {
     inherit (cfg) build shareOnTailnet;
     inherit (cfg.settings) port;
+    # A folder of its own, so the release's files stay as they are.
+    bin =
+      cfg.build
+      +
+        lib.optionalString (cfg.patchedFiles != { })
+          "-patched-${lib.substring 0 8 (builtins.hashString "sha256" (builtins.toJSON cfg.patchedFiles))}";
+    patchedFiles = lib.mapAttrsToList (name: sha256: { inherit name sha256; }) cfg.patchedFiles;
     archives = lib.mapAttrsToList (name: sha256: {
       inherit name sha256;
       url = "https://github.com/ggml-org/llama.cpp/releases/download/${cfg.build}/${name}";
@@ -50,6 +57,19 @@ in
     archives = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
       description = "Files of that release to unpack together, with their SHA-256.";
+    };
+
+    patchedFiles = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      default = { };
+      example = {
+        "ggml-cuda.dll" = "<SHA-256>";
+      };
+      description = ''
+        Files to use instead of the release's, with their SHA-256. For a fix
+        that isn't released yet: build them from the same release and put them
+        in `llama-cpp\patched` in the Windows user's home folder.
+      '';
     };
 
     model = llama-cpp.modelOptions;

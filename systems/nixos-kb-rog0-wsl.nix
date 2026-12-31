@@ -9,6 +9,18 @@
       "llama-b13813-bin-win-cuda-13.5-x64.zip" = "a5f90c61bb1c3b758c822ac37c4d82284ca4aaf7c3a792dc6bbb4c7434a1bfc5";
       "cudart-llama-bin-win-cuda-13.5-x64.zip" = "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba";
     };
+    # This build with https://github.com/ggml-org/llama.cpp/pull/36188, for this
+    # laptop's graphics card only. Without it, switching between long sessions,
+    # as subagents do, can stop the server with "CUDA error: out of memory".
+    #
+    # Once a release has that fix, update `build` and `archives` to it, and
+    # remove:
+    # - this comment and `patchedFiles`
+    # - on Windows, llama-cpp\patched and the unused folders in llama-cpp\bin
+    # - if nothing else needs patching, the `patchedFiles` option and `bin` in
+    #   modules/nixos/windows/llama-cpp.nix, and in llama-cpp-setup.ps1 the two
+    #   loops over patchedFiles, with `$setup.bin` back to `$setup.build`
+    patchedFiles."ggml-cuda.dll" = "7676ba85ad0263065df1cb78af459e06de44c6117ce9681dfe04ad702889f1f6";
     model = rec {
       repository = "unsloth/Qwen4-35B-A3B-GGUF";
       revision = "e1bd2361e113c6445bcacb4f1f9c8b99e46a2dda";
