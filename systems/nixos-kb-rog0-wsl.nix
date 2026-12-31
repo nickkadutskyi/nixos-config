@@ -36,9 +36,11 @@
       fit = "off";
       n-gpu-layers = 99;
       n-cpu-moe = 41;
-      # The model leaves memory after an hour without requests, and the next
-      # request loads it again.
-      sleep-idle-seconds = 3600;
+      # The model leaves memory after a day without requests, and the next
+      # request loads it again. That also deletes what it has read, so a long
+      # session then takes minutes to continue. A day keeps it until the next
+      # one, and nobody else needs this laptop's memory.
+      sleep-idle-seconds = 24 * 3600;
       # The fastest of what was measured on this laptop. The model's lookup
       # table stays on the SSD.
       threads = 10;

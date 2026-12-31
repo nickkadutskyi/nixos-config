@@ -193,8 +193,8 @@ can read everything in WSL, so it gets no secrets and isn't enrolled with
 ## Local models
 
 Two llama.cpp servers, for the tailnet only. Each has a chat page at its address
-and an OpenAI-compatible API under `/v1`. A model leaves memory after an hour
-without requests, and the next request loads it again.
+and an OpenAI-compatible API under `/v1`. Without requests, Qwen4 leaves memory
+after a day and Muse Glimmer after 8 hours. The next request loads it again.
 
 - `http://kb-rog0:8080`: Qwen4, on Windows. Set in
   `systems/nixos-kb-rog0-wsl.nix`.

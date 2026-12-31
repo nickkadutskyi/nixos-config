@@ -39,9 +39,11 @@
       ctx-size = 256000;
       cache-type-k = "q8_0";
       cache-type-v = "q8_0";
-      # The model leaves memory after an hour without requests, and the next
-      # request loads it again.
-      sleep-idle-seconds = 3600;
+      # The model leaves memory after 8 hours without requests, and the next
+      # request loads it again. That also deletes what it has read, so a long
+      # session then takes minutes to continue. 8 hours keep it through the day
+      # and free the memory at night.
+      sleep-idle-seconds = 8 * 3600;
       # A small model that predicts the next tokens. 7 at a time was the fastest
       # of what was measured on this Mac.
       model-draft = "dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf";
