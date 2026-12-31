@@ -134,6 +134,7 @@ in
         allowedSigners = config.programs.git.settings.gpg.ssh.allowedSignersFile or null;
       };
       "opencode/opencode.json".source = ./opencode/opencode.json;
+      "opencode/plugins/local-cache.ts".source = ./opencode/plugins/local-cache.ts;
     };
     home.activation.hunkTheme = mkIf (!config.services.tool-theme.enable) (
       lib.hm.dag.entryAfter [ "linkGeneration" ] ''
