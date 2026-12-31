@@ -7,6 +7,7 @@ configurations = [
   "darwinConfigurations.mba0",
   "darwinConfigurations.mini0",
   "nixosConfigurations.mba1",
+  "nixosConfigurations.kb-rog0-wsl",
 ]
 
 [lint]
