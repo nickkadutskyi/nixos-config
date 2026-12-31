@@ -55,6 +55,8 @@ if (-not (Test-Path $bin)) {
 
 # Stopped first, because a model in use can't be replaced. Stopping the task
 # returns before the server is gone, and the old one would answer below.
+# Disabled, or its trigger would start the server again during the downloads.
+Disable-ScheduledTask llama-cpp -ErrorAction SilentlyContinue | Out-Null
 Stop-ScheduledTask llama-cpp -ErrorAction SilentlyContinue
 $running = Get-Process llama-server -ErrorAction SilentlyContinue | Where-Object Path -Like "$PSScriptRoot\*"
 if ($running) {
@@ -66,11 +68,13 @@ foreach ($file in $setup.files) {
 }
 
 # S4U starts it at boot without a login or a stored password. Tasks run below
-# normal priority by default, 4 is normal.
+# normal priority by default, 4 is normal. Windows doesn't count a crash as a
+# failure to restart after, so the second trigger tries every minute. While the
+# server runs, that does nothing. To keep it stopped, disable the task.
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
   -StartWhenAvailable -ExecutionTimeLimit 0 -RestartCount 10 -RestartInterval 0:1 -Priority 4
 Register-ScheduledTask llama-cpp -Force -Settings $settings `
-  -Trigger (New-ScheduledTaskTrigger -AtStartup) `
+  -Trigger (New-ScheduledTaskTrigger -AtStartup), (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval 0:1) `
   -Action (New-ScheduledTaskAction "$bin\llama-server.exe" $setup.arguments) `
   -Principal (New-ScheduledTaskPrincipal "$env:COMPUTERNAME\$env:USERNAME" -LogonType S4U -RunLevel Limited) | Out-Null
 Start-ScheduledTask llama-cpp
