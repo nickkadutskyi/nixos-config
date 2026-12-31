@@ -48,7 +48,7 @@ in
     '')
     pkgs.bash-language-server
     pkgs.nixfmt # Reformats Nix code
-    pkgs.nixd # Nix language server
+    pkgs.nib # Nix linter and language server, from its own flake
     pkgs.shfmt
 
     # ----------------------------------------------------------------

@@ -65,7 +65,6 @@ in
     # ----------------------------------------------------------------
     pkgs._1password-cli
     pkgs.emmylua-ls
-    pkgs.nib # Nix linter and language server, from its own flake
     # Reformats Lua code
     pkgs.stylua
     # Provides vscode-css-language-server vscode-eslint-language-server
